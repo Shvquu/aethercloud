@@ -3,6 +3,7 @@ spring-boot = "4.2.1"
 shadow = "9.6.1"
 picocli = "4.7.7"
 oshi = "7.9.1"
+night-config = "3.9.0"
 bouncycastle = "1.87"
 embedded-postgres = "2.2.3"
 paper-api = "1.21.1-R0.1-SNAPSHOT"
@@ -27,6 +28,7 @@ hikari = { module = "com.zaxxer:HikariCP" }
 lettuce = { module = "io.lettuce:lettuce-core" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 oshi = { module = "com.github.oshi:oshi-core", version.ref = "oshi" }
+night-config-toml = { module = "com.electronwill.night-config:toml", version.ref = "night-config" }
 picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 picocli-codegen = { module = "info.picocli:picocli-codegen", version.ref = "picocli" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }

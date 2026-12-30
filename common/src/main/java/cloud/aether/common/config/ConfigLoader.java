@@ -78,6 +78,10 @@ public final class ConfigLoader {
         return Json.mapper().readTree(YAML.readTree(yaml).toString());
     }
 
+    public static String jsonToYaml(JsonNode node) {
+        return YAML.writeValueAsString(node);
+    }
+
     private void interpolate(ObjectNode node) {
         for (var entry : new ArrayList<>(node.properties())) {
             var value = entry.getValue();

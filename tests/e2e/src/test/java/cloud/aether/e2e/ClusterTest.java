@@ -1,0 +1,167 @@
+package cloud.aether.e2e;
+
+import cloud.aether.api.model.CreateInstanceRequest;
+import cloud.aether.api.model.InstanceKind;
+import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.NodeStatus;
+import cloud.aether.controller.database.Instance;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.CleanupMode;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Controller, node agents and server processes working together over the real protocols. */
+@Timeout(180)
+class ClusterTest {
+    private static final String SMALL = "\"memory\":{\"min\":128,\"max\":128},\"stopTimeoutSeconds\":10,\"startupTimeoutSeconds\":40";
+
+    @TempDir(cleanup = CleanupMode.NEVER)
+    Path directory;
+    private Cluster cluster;
+
+    @BeforeEach
+    void start() throws Exception {
+        cluster = new Cluster(directory);
+    }
+
+    @AfterEach
+    void stop() throws Exception {
+        cluster.close();
+    }
+
+    private void lobby(int servers) {
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Lobby\",\"minecraftVersion\":\"26.3\",\"minServers\":" + servers + ",\"maxServers\":6," + SMALL + "}");
+    }
+
+    @Test
+    void runsServersAndProxiesOnThreeRoots() throws Exception {
+        for (var name : List.of("eu", "us", "asia")) {
+            cluster.addNode(name);
+        }
+        lobby(3);
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Old\",\"minecraftVersion\":\"1.21.11\",\"minServers\":1," + SMALL + "}");
+        cluster.group(InstanceKind.PROXY, "{\"name\":\"Proxy\",\"type\":\"VELOCITY\",\"minServers\":2,\"maxServers\":2," + SMALL + "}");
+        var lobbies = cluster.awaitRunning("Lobby", 3);
+        cluster.awaitRunning("Old", 1);
+        var proxies = cluster.awaitRunning("Proxy", 2);
+        assertThat(lobbies.stream().map(Instance::rootId).distinct()).hasSize(3);
+        assertThat(proxies.stream().map(Instance::rootId).distinct()).hasSize(2);
+        // Every proxy knows all four servers, whatever root they are on.
+        for (var proxy : proxies) {
+            cluster.await(() -> {
+                cluster.core.instances().command(proxy, "backends").join();
+                var log = cluster.log(proxy);
+                return cluster.core.instanceRepository().findAll().stream().filter(i -> i.kind() == InstanceKind.SERVER)
+                    .allMatch(i -> log.contains("backend " + i.name() + " 127.0.0.1:" + i.port()));
+            });
+        }
+        cluster.core.instances().command(proxies.getFirst(), "join Alex Lobby-1").join();
+        cluster.await(() -> cluster.core.players().count() == 1);
+        assertThat(cluster.core.players().require("Alex").serverName()).isEqualTo("Lobby-1");
+        cluster.core.players().send(cluster.core.players().require("Alex"), "Lobby-2").join();
+        cluster.await(() -> cluster.log(proxies.getFirst()).contains("send Alex to Lobby-2"));
+        cluster.core.instances().command(lobbies.getFirst(), "publish chat Lobby hello").join();
+        cluster.await(() -> cluster.log(lobbies.get(1)).contains("message chat \"hello\"") && cluster.log(lobbies.get(2)).contains("message chat \"hello\""));
+        assertThat(cluster.log(lobbies.getFirst())).doesNotContain("message chat \"hello\"");
+        cluster.await(() -> cluster.core.state().stats(lobbies.getFirst().id()).filter(s -> s.tps() != null && s.memoryMb() > 0).isPresent());
+    }
+
+    @Test
+    void recoversFromCrashesAndStopsCleanly() throws Exception {
+        cluster.addNode("eu");
+        lobby(1);
+        var lobby = cluster.awaitRunning("Lobby", 1).getFirst();
+        var seen = new CopyOnWriteArrayList<String>();
+        try (var watch = cluster.core.consoles().watch(lobby, seen::addAll)) {
+            Thread.sleep(500);
+            cluster.core.instances().command(lobby, "hello").join();
+            cluster.await(() -> seen.contains("unknown command hello"));
+        }
+        cluster.core.instances().command(lobby, "crash");
+        cluster.await(() -> cluster.members("Lobby").getFirst().crashes() == 1);
+        var crash = cluster.core.instanceRepository().findCrashes(lobby.id(), 1).getFirst();
+        assertThat(crash.exitCode()).isEqualTo(7);
+        assertThat(crash.logTail()).contains("unknown command hello");
+        cluster.awaitRunning("Lobby", 1);
+        cluster.core.groups().delete(InstanceKind.SERVER, "Lobby", true);
+        assertThat(cluster.core.instanceRepository().findAll()).isEmpty();
+        assertThat(cluster.nodeDirectory("eu").resolve("instances/" + lobby.id())).doesNotExist();
+    }
+
+    @Test
+    void serversSurviveRestartsOfAgentAndController() throws Exception {
+        cluster.addNode("eu");
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Survival\",\"minecraftVersion\":\"26.3\",\"persistent\":true,\"minServers\":1," + SMALL + "}");
+        var before = cluster.awaitRunning("Survival", 1).getFirst();
+        long pid = pid(before);
+        cluster.stopNode("eu");
+        assertThat(ProcessHandle.of(pid)).isPresent();
+        cluster.await(() -> cluster.core.state().status(cluster.core.view().requireRoot("eu")) != NodeStatus.ONLINE);
+        cluster.startNode("eu");
+        assertThat(pid(before)).isEqualTo(pid);
+        cluster.stopController();
+        Thread.sleep(500);
+        cluster.startController();
+        cluster.await(() -> cluster.core.state().status(cluster.core.view().requireRoot("eu")) == NodeStatus.ONLINE);
+        var after = cluster.awaitRunning("Survival", 1).getFirst();
+        assertThat(after.id()).isEqualTo(before.id());
+        assertThat(after.crashes()).isZero();
+        assertThat(pid(after)).isEqualTo(pid);
+        // The agent has lost the console input, so this goes through the plugin.
+        cluster.await(() -> cluster.core.state().stats(after.id()).filter(s -> s.heapMaxMb() > 0).isPresent());
+        cluster.core.instances().command(after, "hello again").join();
+        cluster.await(() -> cluster.log(after).contains("unknown command hello again"));
+        cluster.core.instances().stop(after, false);
+        cluster.await(() -> cluster.members("Survival").getFirst().state() == InstanceState.STOPPED);
+        assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive)).isEmpty();
+        assertThat(cluster.nodeDirectory("eu").resolve("instances/" + after.id() + "/server.properties")).as("persistent data stays").exists();
+        cluster.core.instances().start(after);
+        cluster.awaitRunning("Survival", 1);
+    }
+
+    private long pid(Instance instance) {
+        return cluster.core.instances().send(instance, new cloud.aether.protocol.message.NodeMessages.ListProcesses(),
+            cloud.aether.protocol.message.NodeMessages.ProcessList.class).join().processes().stream().filter(p -> p.instanceId().equals(instance.id()))
+            .findFirst().orElseThrow().pid();
+    }
+
+    @Test
+    void movesServersAwayFromALostRoot() throws Exception {
+        cluster.addNode("eu");
+        cluster.addNode("us");
+        lobby(2);
+        cluster.awaitRunning("Lobby", 2);
+        var us = cluster.core.view().requireRoot("us");
+        cluster.stopNode("eu");
+        cluster.await(() -> cluster.members("Lobby").stream().filter(i -> us.id().equals(i.rootId()) && i.state() == InstanceState.RUNNING).count() == 2);
+        cluster.startNode("eu");
+        cluster.awaitRunning("Lobby", 2);
+        try (var left = Files.list(cluster.nodeDirectory("eu").resolve("instances"))) {
+            assertThat(left).as("the replaced instance was discarded").isEmpty();
+        }
+    }
+
+    @Test
+    void explainsFailedStarts() throws Exception {
+        cluster.addNode("eu");
+        Files.createDirectories(cluster.nodeDirectory("eu").resolve("templates/slow"));
+        Files.writeString(cluster.nodeDirectory("eu").resolve("templates/slow/never-ready"), "");
+        cluster.core.templates().create(cloud.aether.common.util.Json.read("{\"name\":\"slow\",\"storage\":\"NODE_LOCAL\"}", cloud.aether.api.model.TemplateRequest.class));
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Slow\",\"minecraftVersion\":\"26.3\",\"templates\":[\"slow\"],\"memory\":{\"min\":128,\"max\":128},"
+            + "\"startupTimeoutSeconds\":5,\"recovery\":{\"restartOnCrash\":false}}");
+        cluster.core.instances().create(InstanceKind.SERVER, new CreateInstanceRequest("Slow", null, 1, true));
+        cluster.await(() -> cluster.members("Slow").getFirst().state() == InstanceState.CRASHED);
+        assertThat(cluster.members("Slow").getFirst().lastError()).contains("before it was ready");
+        assertThatThrownBy(() -> cluster.core.instances().command(cluster.members("Slow").getFirst(), "x")).hasMessageContaining("not running");
+    }
+}

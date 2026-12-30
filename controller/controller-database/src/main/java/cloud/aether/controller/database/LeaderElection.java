@@ -45,10 +45,11 @@ public final class LeaderElection implements AutoCloseable {
                     }
                 }
             }
+            // Starting from the time keeps terms increasing even after the database was restored from a backup.
             try (var term = candidate.prepareStatement("""
-                INSERT INTO controller_leader (controller_id, epoch, acquired_at) VALUES (?, 1, now())
+                INSERT INTO controller_leader (controller_id, epoch, acquired_at) VALUES (?, extract(epoch FROM now())::bigint, now())
                 ON CONFLICT (singleton) DO UPDATE
-                SET controller_id = excluded.controller_id, epoch = controller_leader.epoch + 1, acquired_at = now()
+                SET controller_id = excluded.controller_id, epoch = greatest(controller_leader.epoch + 1, excluded.epoch), acquired_at = now()
                 RETURNING epoch""")) {
                 term.setString(1, controllerId);
                 try (var result = term.executeQuery()) {
