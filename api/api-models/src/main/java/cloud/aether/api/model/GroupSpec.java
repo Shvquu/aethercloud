@@ -146,6 +146,9 @@ public record GroupSpec(String name, SoftwareType type, String minecraftVersion,
         if (recovery.maxCrashes() < 1 || recovery.crashWindowSeconds() < 1 || recovery.rootFailureDelaySeconds() < 0) {
             problems.accept("recovery values must be positive");
         }
+        if (persistent && (scaling.enabled() || scaling.manualCount() != null)) {
+            problems.accept("persistent groups cannot be scaled automatically because that would create and delete data");
+        }
         scaling.validate(problems);
     }
 

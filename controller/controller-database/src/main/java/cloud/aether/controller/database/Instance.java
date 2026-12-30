@@ -10,7 +10,7 @@ import java.time.Instant;
  * A server or proxy instance.
  *
  * @param pinnedRoot the root was chosen by an operator or holds the instance's data
- * @param notBefore  earliest time of the next start attempt
+ * @param notBefore  earliest time of the next start attempt; for draining instances the time they are removed even with players
  */
 public record Instance(String id, String name, InstanceKind kind, String group, SoftwareType software, String version, String rootId,
                        boolean pinnedRoot, InstanceState state, Desired desired, boolean persistent, boolean maintenance, int port, int memoryMb,
@@ -21,6 +21,8 @@ public record Instance(String id, String name, InstanceKind kind, String group, 
         RUNNING,
         /** Stop, then start again. */
         RESTARTING,
+        /** Takes no new players and is deleted once empty; the group already counts a replacement instead. */
+        DRAINING,
         STOPPED,
         DELETED
     }
