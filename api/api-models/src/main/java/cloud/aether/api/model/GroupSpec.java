@@ -1,0 +1,168 @@
+package cloud.aether.api.model;
+
+import cloud.aether.common.config.Validatable;
+import cloud.aether.common.minecraft.Compatibility;
+import cloud.aether.common.minecraft.MinecraftVersion;
+import cloud.aether.common.minecraft.SoftwareType;
+import cloud.aether.common.util.Ids;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Definition of a server group or proxy group.
+ *
+ * @param version    Minecraft version for servers, Velocity version for proxies ({@code latest} is allowed for proxies)
+ * @param build      pinned software build, or null for the newest stable one
+ * @param persistent instances keep their directory and stay on their root
+ * @param properties additional {@code server.properties} entries
+ * @param variables  template variables, available to files as {@code ${name}}
+ */
+public record GroupSpec(String name, SoftwareType type, String minecraftVersion, Integer build, String description,
+                        int minServers, int maxServers, Memory memory, Resources resources, ScalingSpec scaling,
+                        PlacementSpec placement, RecoverySpec recovery, RoutingSpec routing, List<String> templates,
+                        Boolean autoStart, boolean persistent, boolean maintenance, int priority, Ports ports,
+                        List<String> jvmArgs, Map<String, String> properties, Map<String, String> variables,
+                        Integer startupTimeoutSeconds, Integer stopTimeoutSeconds) implements Validatable {
+
+    /** Heap size in MiB. */
+    public record Memory(int min, int max) {
+    }
+
+    /**
+     * @param cpuLimit CPU cores available to the JVM
+     * @param ramLimit MiB reserved on the root, including JVM overhead beyond the heap
+     * @param diskMb   MiB of disk reserved on the root
+     */
+    public record Resources(double cpuLimit, int ramLimit, int diskMb) {
+    }
+
+    /** Port range used on the root; 0 uses the range configured for the root. */
+    public record Ports(int start, int end) {
+    }
+
+    public GroupSpec {
+        type = type == null ? SoftwareType.PAPER : type;
+        minecraftVersion = minecraftVersion == null && type.isProxy() ? "latest" : minecraftVersion;
+        memory = memory == null ? (type.isProxy() ? new Memory(512, 512) : new Memory(1024, 2048)) : memory;
+        memory = memory.min() == 0 ? new Memory(Math.min(memory.max(), 512), memory.max()) : memory;
+        resources = resources == null ? new Resources(0, 0, 0) : resources;
+        resources = new Resources(
+            resources.cpuLimit() == 0 ? (type.isProxy() ? 1 : 2) : resources.cpuLimit(),
+            resources.ramLimit() == 0 ? overheadFor(memory.max()) : resources.ramLimit(),
+            resources.diskMb() == 0 ? 1024 : resources.diskMb());
+        maxServers = maxServers == 0 ? Math.max(minServers, 1) : maxServers;
+        scaling = scaling == null ? ScalingSpec.defaults() : scaling;
+        placement = placement == null ? PlacementSpec.anywhere() : placement;
+        recovery = recovery == null ? RecoverySpec.defaults() : recovery;
+        routing = routing == null ? RoutingSpec.defaults() : routing;
+        templates = templates == null ? List.of() : List.copyOf(templates);
+        autoStart = autoStart == null || autoStart;
+        ports = ports == null ? new Ports(0, 0) : ports;
+        jvmArgs = jvmArgs == null ? List.of() : List.copyOf(jvmArgs);
+        properties = properties == null ? Map.of() : Map.copyOf(properties);
+        variables = variables == null ? Map.of() : Map.copyOf(variables);
+        startupTimeoutSeconds = startupTimeoutSeconds == null ? 180 : startupTimeoutSeconds;
+        stopTimeoutSeconds = stopTimeoutSeconds == null ? 45 : stopTimeoutSeconds;
+    }
+
+    /** Heap plus room for metaspace, thread stacks and direct buffers. */
+    private static int overheadFor(int heap) {
+        return heap + Math.max(256, heap / 8);
+    }
+
+    @JsonIgnore
+    public InstanceKind kind() {
+        return type.isProxy() ? InstanceKind.PROXY : InstanceKind.SERVER;
+    }
+
+    @JsonIgnore
+    public RecoverySpec.RootFailurePolicy rootFailurePolicy() {
+        if (recovery.onRootFailure() != null) {
+            return recovery.onRootFailure();
+        }
+        return persistent ? RecoverySpec.RootFailurePolicy.WAIT : RecoverySpec.RootFailurePolicy.REPROVISION;
+    }
+
+    public GroupSpec withMaintenance(boolean value) {
+        return copy(scaling, value);
+    }
+
+    public GroupSpec withScaling(ScalingSpec value) {
+        return copy(value, maintenance);
+    }
+
+    private GroupSpec copy(ScalingSpec newScaling, boolean newMaintenance) {
+        return new GroupSpec(name, type, minecraftVersion, build, description, minServers, maxServers, memory, resources, newScaling,
+            placement, recovery, routing, templates, autoStart, persistent, newMaintenance, priority, ports, jvmArgs, properties,
+            variables, startupTimeoutSeconds, stopTimeoutSeconds);
+    }
+
+    @Override
+    public void validate(Consumer<String> problems) {
+        if (!Ids.isValidName(name) || name.length() > 32) {
+            problems.accept("name must be 1-32 characters of letters, digits, '-' or '_'");
+        }
+        validateVersion(problems);
+        if (minServers < 0 || maxServers < 1 || maxServers > 1000 || minServers > maxServers) {
+            problems.accept("min-servers and max-servers must satisfy 0 <= min <= max <= 1000 with max >= 1");
+        }
+        if (memory.min() < 128 || memory.max() < memory.min()) {
+            problems.accept("memory must satisfy 128 <= min <= max (MiB)");
+        }
+        if (resources.ramLimit() < memory.max()) {
+            problems.accept("resources.ram-limit must be at least memory.max");
+        }
+        if (resources.cpuLimit() < 0.1 || resources.cpuLimit() > 512) {
+            problems.accept("resources.cpu-limit must be between 0.1 and 512");
+        }
+        if (ports.start() != 0 && (ports.start() < 1024 || ports.end() > 65535 || ports.end() < ports.start())) {
+            problems.accept("ports must be a range within 1024-65535");
+        }
+        for (var template : templates) {
+            if (!Ids.isValidName(template)) {
+                problems.accept("templates contains an invalid name: " + template);
+            }
+        }
+        for (var argument : jvmArgs) {
+            // Agents and external argument files would run code that no template review has seen.
+            if (!argument.matches("-(X|D)[^\\r\\n\\u0000]+") || argument.startsWith("-XX:OnError") || argument.startsWith("-XX:OnOutOfMemoryError")
+                || argument.startsWith("-XX:Flags") || argument.startsWith("-XX:VMOptionsFile") || argument.startsWith("-Xbootclasspath") || argument.startsWith("-Xrun")) {
+                problems.accept("jvm-args entry is not allowed: " + argument);
+            }
+        }
+        properties.forEach((key, value) -> {
+            if (!key.matches("[A-Za-z0-9._-]+") || value.contains("\n") || value.contains("\r")) {
+                problems.accept("properties contains an invalid entry: " + key);
+            }
+        });
+        variables.keySet().stream().filter(key -> !key.matches("[A-Za-z0-9._-]+"))
+            .forEach(key -> problems.accept("variables contains an invalid name: " + key));
+        if (startupTimeoutSeconds < 5 || stopTimeoutSeconds < 1) {
+            problems.accept("startup-timeout-seconds must be >= 5 and stop-timeout-seconds >= 1");
+        }
+        if (recovery.maxCrashes() < 1 || recovery.crashWindowSeconds() < 1 || recovery.rootFailureDelaySeconds() < 0) {
+            problems.accept("recovery values must be positive");
+        }
+        scaling.validate(problems);
+    }
+
+    private void validateVersion(Consumer<String> problems) {
+        if (type.isProxy()) {
+            if (!minecraftVersion.equals("latest") && !minecraftVersion.matches("[34]\\.\\d+\\.\\d+(-SNAPSHOT)?")) {
+                problems.accept("minecraft-version of a proxy group must be 'latest' or a Velocity 3.x/4.x version");
+            }
+            return;
+        }
+        try {
+            var version = MinecraftVersion.parse(minecraftVersion);
+            if (Compatibility.familyOf(version).isEmpty()) {
+                problems.accept("Minecraft " + version + " is not supported; supported are 1.21.x and 26.1 to 26.3");
+            }
+        } catch (IllegalArgumentException e) {
+            problems.accept("minecraft-version must be a release such as 1.21.11 or 26.3");
+        }
+    }
+}

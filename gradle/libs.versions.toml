@@ -1,0 +1,42 @@
+[versions]
+spring-boot = "4.2.1"
+shadow = "9.6.1"
+picocli = "4.7.7"
+oshi = "7.9.1"
+bouncycastle = "1.87"
+embedded-postgres = "2.2.3"
+paper-api = "1.21.1-R0.1-SNAPSHOT"
+velocity-api = "3.4.0-SNAPSHOT"
+
+[libraries]
+# Versions without an explicit number are managed by the Spring Boot BOM.
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-boot-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-websocket = { module = "org.springframework.boot:spring-boot-starter-websocket" }
+spring-boot-test = { module = "org.springframework.boot:spring-boot-starter-test" }
+spring-jdbc = { module = "org.springframework:spring-jdbc" }
+spring-security-crypto = { module = "org.springframework.security:spring-security-crypto" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
+jackson-yaml = { module = "tools.jackson.dataformat:jackson-dataformat-yaml" }
+slf4j-api = { module = "org.slf4j:slf4j-api" }
+logback = { module = "ch.qos.logback:logback-classic" }
+flyway-core = { module = "org.flywaydb:flyway-core" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+postgresql = { module = "org.postgresql:postgresql" }
+hikari = { module = "com.zaxxer:HikariCP" }
+lettuce = { module = "io.lettuce:lettuce-core" }
+bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
+oshi = { module = "com.github.oshi:oshi-core", version.ref = "oshi" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
+picocli-codegen = { module = "info.picocli:picocli-codegen", version.ref = "picocli" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper-api" }
+velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity-api" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj = { module = "org.assertj:assertj-core" }
+mockito = { module = "org.mockito:mockito-core" }
+embedded-postgres = { module = "io.zonky.test:embedded-postgres", version.ref = "embedded-postgres" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
