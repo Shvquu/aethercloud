@@ -61,6 +61,7 @@ public final class Connection implements AutoCloseable {
     private final ExecutorService eventExecutor;
     private volatile int maxFrame = Protocol.MAX_FRAME_UNAUTHENTICATED;
     private volatile LongConsumer ackListener = seq -> { };
+    private volatile AtomicLong lastReliable;
     private volatile String closeReason;
 
     public Connection(Socket socket, Options options) throws IOException {
@@ -88,6 +89,14 @@ public final class Connection implements AutoCloseable {
 
     public void onAck(LongConsumer listener) {
         ackListener = listener;
+    }
+
+    /**
+     * Skips acknowledged events that were already handled. {@code lastSeen} holds the highest sequence number of the peer
+     * and outlives this connection, because a reconnecting peer repeats everything it got no acknowledgement for.
+     */
+    public void deduplicate(AtomicLong lastSeen) {
+        lastReliable = lastSeen;
     }
 
     public <T> CompletableFuture<T> request(Object message, Class<T> responseType) {
@@ -249,6 +258,14 @@ public final class Connection implements AutoCloseable {
                 ErrorCode.parse(message.body().path("code").asString("")), message.body().path("message").asString("Request failed")));
             case REQUEST -> handleRequest(message, context, dispatcher);
             case EVENT -> submit(eventExecutor, () -> {
+                var seen = message.seq() == null ? null : lastReliable;
+                if (seen != null && closed.get()) {
+                    return; // The peer repeats it on its next connection, which may already be handling events.
+                }
+                if (seen != null && message.seq() <= seen.get()) {
+                    offer(new Envelope(Envelope.Kind.ACK, null, null, message.seq(), null));
+                    return;
+                }
                 try {
                     if (!dispatcher.event(context, message.type(), message.body())) {
                         LOG.debug("Ignored unknown event '{}'", message.type());
@@ -257,6 +274,9 @@ public final class Connection implements AutoCloseable {
                     LOG.error("Handling event '{}' failed", message.type(), e);
                 }
                 if (message.seq() != null) {
+                    if (seen != null) {
+                        seen.set(message.seq());
+                    }
                     offer(new Envelope(Envelope.Kind.ACK, null, null, message.seq(), null));
                 }
             });
