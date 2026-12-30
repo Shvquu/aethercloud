@@ -1,6 +1,7 @@
 package cloud.aether.controller.api;
 
 import cloud.aether.api.model.Finding;
+import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.Permissions;
 import cloud.aether.api.model.SystemStatistics;
 import cloud.aether.api.model.SystemStatus;
@@ -8,7 +9,6 @@ import cloud.aether.api.model.SystemVersion;
 import cloud.aether.common.AetherVersion;
 import cloud.aether.common.minecraft.Compatibility;
 import cloud.aether.controller.core.ControllerCore;
-import cloud.aether.controller.core.Settings;
 import cloud.aether.controller.database.Database;
 import cloud.aether.protocol.Protocol;
 import org.springframework.http.ResponseEntity;
@@ -84,13 +84,13 @@ class SystemController {
 
     @GetMapping("/settings")
     @RequirePermission(Permissions.SYSTEM_READ)
-    Settings.Network settings() {
+    NetworkSettings settings() {
         return core.settings().network();
     }
 
     @PutMapping("/settings")
     @RequirePermission(Permissions.SYSTEM_WRITE)
-    Settings.Network updateSettings(@RequestBody Settings.Network settings) {
+    NetworkSettings updateSettings(@RequestBody NetworkSettings settings) {
         return core.settings().updateNetwork(settings);
     }
 

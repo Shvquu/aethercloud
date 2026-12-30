@@ -1,6 +1,7 @@
 package cloud.aether.controller.core;
 
 import cloud.aether.api.model.EventTypes;
+import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.Permissions;
 import cloud.aether.common.AetherException;
 import cloud.aether.common.crypto.Hashing;
@@ -13,16 +14,6 @@ import java.util.Map;
 
 /** Network-wide settings, stored in the database. Secrets are encrypted with the controller's master key. */
 public final class Settings {
-    /**
-     * @param eulaAccepted the operator accepts the Minecraft EULA (https://aka.ms/MinecraftEULA); servers cannot start without it
-     */
-    public record Network(String name, boolean eulaAccepted, int statsIntervalSeconds) {
-        public Network {
-            name = name == null || name.isBlank() ? "AETHER" : name;
-            statsIntervalSeconds = statsIntervalSeconds == 0 ? 5 : statsIntervalSeconds;
-        }
-    }
-
     private static final String NETWORK = "network";
     private static final String FORWARDING_SECRET = "velocity.forwarding-secret";
 
@@ -36,11 +27,11 @@ public final class Settings {
         this.events = events;
     }
 
-    public Network network() {
-        return repository.find(NETWORK).map(s -> Json.read(s.value(), Network.class)).orElseGet(() -> new Network(null, false, 0));
+    public NetworkSettings network() {
+        return repository.find(NETWORK).map(s -> Json.read(s.value(), NetworkSettings.class)).orElseGet(() -> new NetworkSettings(null, false, 0));
     }
 
-    public Network updateNetwork(Network network) {
+    public NetworkSettings updateNetwork(NetworkSettings network) {
         if (network.name().length() > 64) {
             throw AetherException.invalid("name must not be longer than 64 characters");
         }

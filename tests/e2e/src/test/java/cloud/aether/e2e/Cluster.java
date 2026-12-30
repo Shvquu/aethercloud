@@ -3,6 +3,7 @@ package cloud.aether.e2e;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.NodeStatus;
 import cloud.aether.api.model.RootLimits;
 import cloud.aether.api.model.RootRequest;
@@ -10,7 +11,6 @@ import cloud.aether.common.crypto.SecretBox;
 import cloud.aether.common.util.Json;
 import cloud.aether.controller.core.ControllerCore;
 import cloud.aether.controller.core.CoreConfig;
-import cloud.aether.controller.core.Settings;
 import cloud.aether.controller.database.Instance;
 import cloud.aether.controller.database.RootRepository;
 import cloud.aether.controller.database.TestDatabase;
@@ -60,7 +60,7 @@ final class Cluster implements AutoCloseable {
             port = probe.getLocalPort();
         }
         startController();
-        core.settings().updateNetwork(new Settings.Network("E2E", true, 2));
+        core.settings().updateNetwork(new NetworkSettings("E2E", true, 2));
     }
 
     /** The class path of the test goes into the manifest, so the jar stays tiny. */

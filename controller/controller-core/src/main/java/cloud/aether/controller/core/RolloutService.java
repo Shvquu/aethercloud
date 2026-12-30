@@ -1,6 +1,7 @@
 package cloud.aether.controller.core;
 
 import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.Rollout;
 import cloud.aether.common.AetherException;
 import cloud.aether.controller.database.GroupRepository;
 import cloud.aether.controller.database.Instance;
@@ -24,18 +25,6 @@ import java.util.concurrent.ExecutorService;
  */
 public final class RolloutService {
     private static final Logger LOG = LoggerFactory.getLogger(RolloutService.class);
-
-    public enum Status {
-        RUNNING,
-        COMPLETED,
-        FAILED,
-        /** Failed, and the previous version was activated and the updated instance restarted with it. */
-        ROLLED_BACK
-    }
-
-    public record Rollout(String template, int version, Status status, List<String> planned, List<String> updated, String error, Instant startedAt,
-                          Instant finishedAt) {
-    }
 
     private final TemplateService templates;
     private final GroupRepository groups;
@@ -74,9 +63,9 @@ public final class RolloutService {
         var affected = templates.affectedGroups(template);
         var planned = instances.findAll().stream()
             .filter(i -> (affected.contains(i.group()) || i.name().equals(template)) && i.isWanted() && i.state() == InstanceState.RUNNING).toList();
-        var rollout = new Rollout(template, target, Status.RUNNING, planned.stream().map(Instance::name).toList(), List.of(), null, clock.instant(), null);
+        var rollout = new Rollout(template, target, Rollout.Status.RUNNING, planned.stream().map(Instance::name).toList(), List.of(), null, clock.instant(), null);
         rollouts.compute(template, (name, current) -> {
-            if (current != null && current.status() == Status.RUNNING) {
+            if (current != null && current.status() == Rollout.Status.RUNNING) {
                 throw AetherException.conflict("A rollout of '" + template + "' is already running");
             }
             return rollout;
@@ -99,7 +88,7 @@ public final class RolloutService {
             try {
                 update(instance);
                 updated.add(instance.name());
-                finish(rollout, Status.RUNNING, updated, null);
+                finish(rollout, Rollout.Status.RUNNING, updated, null);
             } catch (RuntimeException e) {
                 var error = instance.name() + ": " + AetherException.describe(e);
                 LOG.error("Rollout of {} stopped at {}", rollout.template(), error);
@@ -107,17 +96,17 @@ public final class RolloutService {
                     templates.activate(rollout.template(), previous);
                     instances.find(instance.id()).filter(Instance::isWanted).ifPresent(service::restart);
                 }
-                finish(rollout, previous > 0 ? Status.ROLLED_BACK : Status.FAILED, updated, error);
+                finish(rollout, previous > 0 ? Rollout.Status.ROLLED_BACK : Rollout.Status.FAILED, updated, error);
                 return;
             }
         }
         LOG.info("Rollout of {} version {} updated {} instances", rollout.template(), rollout.version(), updated.size());
-        finish(rollout, Status.COMPLETED, updated, null);
+        finish(rollout, Rollout.Status.COMPLETED, updated, null);
     }
 
-    private void finish(Rollout r, Status status, List<String> updated, String error) {
+    private void finish(Rollout r, Rollout.Status status, List<String> updated, String error) {
         rollouts.put(r.template(), new Rollout(r.template(), r.version(), status, r.planned(), List.copyOf(updated), error, r.startedAt(),
-            status == Status.RUNNING ? null : clock.instant()));
+            status == Rollout.Status.RUNNING ? null : clock.instant()));
     }
 
     private void update(Instance instance) {

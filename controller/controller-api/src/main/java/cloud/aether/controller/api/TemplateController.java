@@ -1,11 +1,11 @@
 package cloud.aether.controller.api;
 
 import cloud.aether.api.model.Permissions;
+import cloud.aether.api.model.Rollout;
 import cloud.aether.api.model.TemplateRequest;
 import cloud.aether.api.model.TemplateView;
 import cloud.aether.common.AetherException;
 import cloud.aether.controller.core.ControllerCore;
-import cloud.aether.controller.core.RolloutService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -113,13 +113,13 @@ class TemplateController {
     @PostMapping("/{name}/deploy")
     @RequirePermission(Permissions.TEMPLATES_WRITE)
     @ResponseStatus(HttpStatus.ACCEPTED)
-    RolloutService.Rollout deploy(@PathVariable String name, @RequestBody(required = false) DeployRequest request) {
+    Rollout deploy(@PathVariable String name, @RequestBody(required = false) DeployRequest request) {
         return core.rollouts().deploy(name, request == null ? null : request.version(), request == null || request.rollback() == null || request.rollback());
     }
 
     @GetMapping("/{name}/deploy")
     @RequirePermission(Permissions.TEMPLATES_READ)
-    RolloutService.Rollout rollout(@PathVariable String name) {
+    Rollout rollout(@PathVariable String name) {
         return core.rollouts().find(name).orElseThrow(() -> AetherException.notFound("Rollout of template", name));
     }
 }

@@ -2,6 +2,7 @@ package cloud.aether.controller.core;
 
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.RecoverySpec.RootFailurePolicy;
 import cloud.aether.api.model.RootState;
 import cloud.aether.common.AetherException;
@@ -280,7 +281,7 @@ public final class Reconciler {
         }, workers);
     }
 
-    private NodeMessages.StartInstance startMessage(Instance instance, GroupSpec group, TemplateService.Resolved layers, Settings.Network network) {
+    private NodeMessages.StartInstance startMessage(Instance instance, GroupSpec group, TemplateService.Resolved layers, NetworkSettings network) {
         var variables = new HashMap<>(layers.variables());
         variables.put("aether.network", network.name());
         return new NodeMessages.StartInstance(instance.id(), instance.name(), instance.group(), instance.software(), instance.version(), group.build(),

@@ -6,8 +6,10 @@ import cloud.aether.api.model.HardwareInfo;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.InstanceStats;
+import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.NodeStatus;
 import cloud.aether.api.model.ResourceUsage;
+import cloud.aether.api.model.Rollout;
 import cloud.aether.api.model.RootRequest;
 import cloud.aether.api.model.RootState;
 import cloud.aether.api.model.TemplateRequest;
@@ -170,7 +172,7 @@ class LifecycleTest {
     void start() {
         db = new TestDatabase();
         core = open();
-        core.settings().updateNetwork(new Settings.Network("Test", true, 5));
+        core.settings().updateNetwork(new NetworkSettings("Test", true, 5));
     }
 
     private ControllerCore open() {
@@ -258,7 +260,7 @@ class LifecycleTest {
 
     @Test
     void refusesToStartWithoutTheEula() {
-        core.settings().updateNetwork(new Settings.Network("Test", false, 5));
+        core.settings().updateNetwork(new NetworkSettings("Test", false, 5));
         addRoot("a");
         addGroup("Lobby", "\"minServers\":1");
         tick();
@@ -503,12 +505,12 @@ class LifecycleTest {
         });
         core.templates().upload("lobby", new ByteArrayInputStream(zip("motd.txt", "two")), "second", "test");
         core.rollouts().deploy("lobby", 2, true);
-        eventually(() -> core.rollouts().find("lobby").orElseThrow().status() == RolloutService.Status.COMPLETED);
+        eventually(() -> core.rollouts().find("lobby").orElseThrow().status() == Rollout.Status.COMPLETED);
         assertThat(lastStart().templates()).anyMatch(l -> l.version() == 2);
         core.templates().upload("lobby", new ByteArrayInputStream(zip("motd.txt", "broken")), "third", "test");
         nodes.refuse = true;
         core.rollouts().deploy("lobby", 3, true);
-        eventually(() -> core.rollouts().find("lobby").orElseThrow().status() == RolloutService.Status.ROLLED_BACK);
+        eventually(() -> core.rollouts().find("lobby").orElseThrow().status() == Rollout.Status.ROLLED_BACK);
         nodes.refuse = false;
         assertThat(core.templates().get("lobby").activeVersion()).isEqualTo(2);
         eventuallyRunning("Lobby", 1);
