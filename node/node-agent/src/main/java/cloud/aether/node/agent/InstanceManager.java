@@ -70,6 +70,8 @@ final class InstanceManager {
         volatile Map<String, String> attributes = Map.of();
         volatile LinkMessages.Status status;
         volatile Thread preparing;
+        /** Why the agent ended the process itself. */
+        volatile String failure;
 
         Managed(StartInstance spec, String token, ConsoleFile console, InstanceState state) {
             this.spec = spec;
@@ -288,6 +290,7 @@ final class InstanceManager {
                     ready(managed.spec.instanceId());
                 } else if (starting && System.nanoTime() > deadline) {
                     LOG.warn("{} did not become ready within {}s", managed.spec.name(), startupTimeout.toSeconds());
+                    managed.failure = "The server was not ready within " + startupTimeout.toSeconds() + " seconds";
                     managed.process.kill();
                     return;
                 }
@@ -343,7 +346,7 @@ final class InstanceManager {
             finish(managed, InstanceState.STOPPED, exit.exitCode(), null);
         } else {
             var code = exit.exitCode() == null ? "" : " with exit code " + exit.exitCode();
-            finish(managed, InstanceState.CRASHED, exit.exitCode(), managed.state == InstanceState.STARTING
+            finish(managed, InstanceState.CRASHED, exit.exitCode(), managed.failure != null ? managed.failure : managed.state == InstanceState.STARTING
                 ? "The process ended before it was ready" + code : "The process ended unexpectedly" + code);
         }
     }

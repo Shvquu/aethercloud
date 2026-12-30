@@ -1,0 +1,91 @@
+package cloud.aether.controller.api;
+
+import cloud.aether.api.model.GroupSpec;
+import cloud.aether.api.model.InstanceKind;
+import cloud.aether.api.model.InstanceView;
+import cloud.aether.api.model.Permissions;
+import cloud.aether.controller.core.ControllerCore;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** Proxy groups. */
+@RestController
+@RequestMapping("/api/v1/proxy-groups")
+class ProxyGroupController {
+    record Toggle(Boolean enabled) {
+    }
+
+    /** {@code count} null returns to automatic scaling. */
+    record Scale(Integer count) {
+    }
+
+    private static final InstanceKind KIND = InstanceKind.PROXY;
+    private final ControllerCore core;
+
+    ProxyGroupController(ControllerCore core) {
+        this.core = core;
+    }
+
+    @GetMapping
+    @RequirePermission(Permissions.GROUPS_READ)
+    List<GroupSpec> list() {
+        return core.groups().list(KIND);
+    }
+
+    @PostMapping
+    @RequirePermission(Permissions.GROUPS_WRITE)
+    @ResponseStatus(HttpStatus.CREATED)
+    GroupSpec create(@RequestBody GroupSpec spec) {
+        return core.groups().create(KIND, spec);
+    }
+
+    @GetMapping("/{name}")
+    @RequirePermission(Permissions.GROUPS_READ)
+    GroupSpec get(@PathVariable String name) {
+        return core.groups().get(KIND, name);
+    }
+
+    /** Replaces the definition. Instances pick most changes up when they restart. */
+    @PutMapping("/{name}")
+    @RequirePermission(Permissions.GROUPS_WRITE)
+    GroupSpec update(@PathVariable String name, @RequestBody GroupSpec spec) {
+        return core.groups().update(KIND, name, spec);
+    }
+
+    @DeleteMapping("/{name}")
+    @RequirePermission(Permissions.GROUPS_WRITE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@PathVariable String name, @RequestParam(defaultValue = "false") boolean force) {
+        core.groups().delete(KIND, name, force);
+    }
+
+    @PostMapping("/{name}/maintenance")
+    @RequirePermission(Permissions.GROUPS_WRITE)
+    GroupSpec maintenance(@PathVariable String name, @RequestBody(required = false) Toggle toggle) {
+        return core.groups().setMaintenance(KIND, name, toggle == null || toggle.enabled() == null || toggle.enabled());
+    }
+
+    @PostMapping("/{name}/scale")
+    @RequirePermission(Permissions.GROUPS_WRITE)
+    GroupSpec scale(@PathVariable String name, @RequestBody Scale scale) {
+        return core.groups().setManualCount(KIND, name, scale.count());
+    }
+
+    @GetMapping("/{name}/instances")
+    @RequirePermission(Permissions.INSTANCES_READ)
+    List<InstanceView> instances(@PathVariable String name) {
+        var group = core.groups().get(KIND, name);
+        return core.view().instances(KIND).stream().filter(i -> i.group().equals(group.name())).toList();
+    }
+}

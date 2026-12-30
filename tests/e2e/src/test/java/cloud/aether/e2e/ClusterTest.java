@@ -161,7 +161,7 @@ class ClusterTest {
             + "\"startupTimeoutSeconds\":5,\"recovery\":{\"restartOnCrash\":false}}");
         cluster.core.instances().create(InstanceKind.SERVER, new CreateInstanceRequest("Slow", null, 1, true));
         cluster.await(() -> cluster.members("Slow").getFirst().state() == InstanceState.CRASHED);
-        assertThat(cluster.members("Slow").getFirst().lastError()).contains("before it was ready");
+        assertThat(cluster.members("Slow").getFirst().lastError()).contains("not ready within 5 seconds");
         assertThatThrownBy(() -> cluster.core.instances().command(cluster.members("Slow").getFirst(), "x")).hasMessageContaining("not running");
     }
 }
