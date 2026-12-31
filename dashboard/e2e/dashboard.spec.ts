@@ -1,0 +1,246 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+const row = (page: Page, text: string) => page.getByRole("row").filter({ has: page.getByRole("link", { name: text, exact: true }) });
+
+/** Fails a test when the page reports an error of its own, such as a violated content security policy. */
+test.beforeEach(({ page }) => {
+  page.on("pageerror", (error) => expect(error).toBeUndefined());
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
+      expect(message.text()).toBe("");
+    }
+  });
+});
+
+test("shows the network and follows it live", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Live", { exact: true })).toBeVisible();
+  await expect(page.getByText("Players online")).toBeVisible();
+  await expect(row(page, "fra-1")).toContainText("Online");
+  await expect(row(page, "ash-1")).toContainText("Online");
+  await page.getByRole("link", { name: "Infrastructure Map" }).click();
+  await expect(page.getByRole("link", { name: /Proxy-1/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Survival-1/ })).toContainText("4 players");
+});
+
+test("runs a group from its creation to its end", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/groups/");
+  await page.getByRole("link", { name: "Create server group" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Arena");
+  await page.getByLabel("Minecraft version").fill("26.3");
+  await page.getByLabel("Heap at start (MB)").fill("128");
+  await page.getByLabel("Largest heap (MB)").fill("128");
+  await page.getByLabel("CPU cores").fill("0.5");
+  await page.getByLabel("Properties").fill("motd=Arena\npvp=true");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(row(page, "Arena")).toContainText("1 of 1");
+
+  // The console shows what the server writes as it happens.
+  await page.goto("/servers/?group=Arena");
+  await expect(row(page, "Arena-1")).toContainText("Running");
+  await page.getByRole("link", { name: "Arena-1" }).click();
+  await page.getByRole("tab", { name: "Console" }).click();
+  const log = page.getByRole("log");
+  await expect(log).toContainText("Listening on");
+  await page.getByLabel("Console command").fill("/ping <b>1</b>");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(log).toContainText("unknown command ping <b>1</b>");
+
+  // Files.
+  await page.getByRole("tab", { name: "Files" }).click();
+  await page.getByRole("button", { name: /server\.properties/ }).click();
+  const editor = page.getByLabel("Content of server.properties");
+  await expect(editor).toHaveValue(/pvp=true/);
+  await editor.fill((await editor.inputValue()) + "\nspawn-protection=0\n");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/server.properties was saved/)).toBeVisible();
+  await expect(page.getByText("Not saved")).toBeHidden();
+
+  // A crash is recorded with the output before it, and the server comes back.
+  await page.getByRole("tab", { name: "Console" }).click();
+  await page.getByLabel("Console command").fill("crash");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("tab", { name: "Crashes" }).click();
+  await page.getByRole("button", { name: /exit code 7/ }).click();
+  await expect(page.locator("pre")).toContainText("Listening on");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Running");
+
+  // The number of servers.
+  await page.goto("/groups/");
+  await page.getByRole("button", { name: "Actions for Arena" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.getByLabel("Most instances").fill("3");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Arena was saved")).toBeVisible();
+  await page.goto("/groups/");
+  await page.getByRole("button", { name: "Actions for Arena" }).click();
+  await page.getByRole("menuitem", { name: "Scale" }).click();
+  await page.getByRole("switch").click();
+  await page.getByLabel("Instances", { exact: true }).fill("2");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(row(page, "Arena")).toContainText("2 of 2");
+
+  await page.getByRole("button", { name: "Actions for Arena" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(row(page, "Arena")).toBeHidden();
+});
+
+test("shows why the controller refuses a change", async ({ page }) => {
+  await page.goto("/groups/edit/?kind=SERVER");
+  await page.getByLabel("Name", { exact: true }).fill("Old");
+  await page.getByLabel("Minecraft version").fill("1.8.9");
+  await page.getByRole("button", { name: "Create group" }).click();
+  await expect(page.getByText(/1\.8\.9 is not supported/).first()).toBeVisible();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Old");
+});
+
+test("starts and stops a server and moves players", async ({ page }) => {
+  await page.goto("/servers/");
+  await page.getByRole("link", { name: "BedWars-1" }).click();
+  await page.getByRole("button", { name: "Actions for BedWars-1" }).click();
+  await page.getByRole("menuitem", { name: "Start maintenance" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Maintenance");
+  await page.getByRole("button", { name: "Actions for BedWars-1" }).click();
+  await page.getByRole("menuitem", { name: "End maintenance" }).click();
+  await page.getByRole("button", { name: "Restart" }).click();
+  await expect(page.getByText("BedWars-1 is restarting")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Running");
+
+  await page.goto("/players/");
+  await page.getByLabel("Search players").fill("mira");
+  await page.getByRole("button", { name: "Actions for Mira" }).click();
+  await page.getByRole("menuitem", { name: "Send to a server" }).click();
+  await page.getByLabel("Server", { exact: true }).selectOption("Survival-1");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Mira is moving to Survival-1")).toBeVisible();
+});
+
+test("uploads and deploys a template", async ({ page }) => {
+  test.setTimeout(120_000);
+  const directory = mkdtempSync(join(tmpdir(), "template-"));
+  writeFileSync(join(directory, "rules.txt"), "Be kind");
+  execFileSync("python3", ["-m", "zipfile", "-c", "content.zip", "rules.txt"], { cwd: directory });
+
+  await page.goto("/templates/");
+  await page.getByRole("button", { name: "Create template" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("rules");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: "Upload version" }).click();
+  await page.getByLabel("Archive").setInputFiles(join(directory, "content.zip"));
+  await page.getByLabel("Note").fill("House rules");
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  await expect(page.getByRole("row", { name: /House rules/ })).toContainText("Active");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download version 1" }).click();
+  expect((await download).suggestedFilename()).toBe("rules-1.zip");
+  await page.getByRole("button", { name: "Delete template" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("heading", { name: "Templates" })).toBeVisible();
+
+  await page.getByRole("link", { name: "lobby", exact: true }).click();
+  await page.getByRole("button", { name: "Deploy" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Deploy" }).click();
+  await expect(page.getByText("2 of 2 instances")).toBeVisible({ timeout: 90_000 });
+});
+
+test("registers a root and shows the command for it once", async ({ page }) => {
+  await page.goto("/nodes/");
+  await page.getByRole("link", { name: "Register node" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("tyo-1");
+  await page.getByLabel("Region").fill("ap-northeast");
+  await page.getByLabel("Tags").fill("nvme, spare");
+  await page.getByRole("button", { name: "Add root" }).last().click();
+  await expect(page.getByLabel("Command", { exact: true })).toContainText("aether-node enroll --controller");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(row(page, "tyo-1")).toContainText("Awaiting enrollment");
+  await page.getByRole("link", { name: "tyo-1", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Description").fill("Arrives next week");
+  await page.getByLabel("Tags").fill("spare");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Arrives next week")).toBeVisible();
+  await page.getByRole("button", { name: "Actions for tyo-1" }).click();
+  await page.getByRole("menuitem", { name: "Disable" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Disable" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Disabled");
+  await page.getByRole("button", { name: "Actions for tyo-1" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Roots" })).toBeVisible();
+  await expect(row(page, "tyo-1")).toBeHidden();
+});
+
+test("gives people only what their role allows", async ({ page, browser }) => {
+  const name = `watcher-${Date.now()}`;
+  const password = createHash("sha256").update(String(process.pid)).digest("hex").slice(0, 20);
+  await page.goto("/users/");
+  await page.getByRole("button", { name: "Create user" }).click();
+  await page.getByLabel("Username").fill(name);
+  await page.getByLabel("Password").fill(password);
+  await page.getByLabel(/^viewer/).check();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByText(`${name} was created`)).toBeVisible();
+
+  const other = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await other.goto("/servers/");
+  await other.getByLabel("Username").fill(name);
+  await other.getByLabel("Password").fill(password);
+  await other.getByRole("button", { name: "Sign in" }).click();
+  await expect(other.getByRole("link", { name: "Survival-1" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Create server" })).toBeHidden();
+  await expect(other.getByRole("button", { name: /Actions for/ })).toHaveCount(0);
+  await expect(other.getByRole("link", { name: "Users & Permissions" })).toBeHidden();
+  await other.getByRole("link", { name: "Survival-1" }).click();
+  await expect(other.getByRole("tab", { name: "Metrics" })).toBeVisible();
+  await expect(other.getByRole("tab", { name: "Console" })).toBeHidden();
+
+  // Deleting the account ends the session that is open.
+  await page.getByRole("button", { name: `Delete ${name}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText(`${name} was deleted`)).toBeVisible();
+  await other.getByRole("tab", { name: "Crashes" }).click();
+  await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("creates an API token that works until it is revoked", async ({ page, playwright, baseURL }) => {
+  await page.goto("/api-access/");
+  await page.getByRole("button", { name: "Create token" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("backup script");
+  await page.getByRole("dialog").locator("div").filter({ hasText: /^templates/ }).getByLabel("read").check();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const token = await page.getByLabel("Token", { exact: true }).textContent();
+  const client = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  expect((await client.get("/api/v1/templates")).status()).toBe(200);
+  expect((await client.get("/api/v1/servers")).status()).toBe(403);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("row", { name: /backup script/ }).getByRole("button", { name: "Revoke" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByRole("row", { name: /backup script/ })).toContainText("Revoked");
+  expect((await client.get("/api/v1/templates")).status()).toBe(401);
+
+  await page.goto("/audit/?action=tokens");
+  await expect(page.getByRole("row", { name: /POST \/tokens/ }).first()).toContainText("backup script");
+});
+
+test("works on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Servers" })).toBeHidden();
+  await page.getByRole("button", { name: "Open the navigation" }).click();
+  await page.getByRole("link", { name: "Servers" }).click();
+  await expect(page.getByRole("heading", { name: "Servers" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Proxies" })).toBeHidden();
+  for (const path of ["/", "/servers/", "/roots/", "/groups/", "/map/", "/monitoring/", "/settings/", "/audit/"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle").catch(() => {});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+  }
+});

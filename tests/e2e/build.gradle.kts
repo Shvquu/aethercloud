@@ -42,3 +42,13 @@ tasks.test {
 }
 
 configurations.testRuntimeClasspath { exclude(group = "org.slf4j", module = "slf4j-nop") }
+
+// Runs an installation for the browser tests in dashboard/e2e: ./gradlew :tests:e2e:stack
+tasks.register<JavaExec>("stack") {
+    dependsOn(":dashboard:site")
+    description = "Runs a controller, two nodes and several instances until it is stopped."
+    group = "verification"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "cloud.aether.e2e.Stack"
+    args(providers.gradleProperty("port").getOrElse("7410"), layout.settingsDirectory.dir("dashboard/out").asFile.path)
+}

@@ -1,0 +1,426 @@
+/** Models of the REST API, see the module api-models. Dates are ISO strings; absent values are missing. */
+
+export type InstanceKind = "SERVER" | "PROXY";
+export type InstanceState = "PENDING" | "PREPARING" | "STARTING" | "RUNNING" | "STOPPING" | "STOPPED" | "CRASHED" | "LOST";
+export type NodeStatus = "AWAITING_ENROLLMENT" | "ONLINE" | "DEGRADED" | "UNREACHABLE";
+export type RootState = "ENABLED" | "MAINTENANCE" | "DRAINING" | "DISABLED";
+export type Severity = "INFO" | "WARNING" | "CRITICAL";
+export type SoftwareType = "PAPER" | "PURPUR" | "VELOCITY" | "CUSTOM";
+
+export interface ApiError {
+  code: string;
+  message: string;
+  details?: string[];
+  requestId?: string;
+}
+
+export interface Identity {
+  userId: string;
+  username: string;
+  displayName?: string;
+  roles: string[];
+  permissions: string[];
+}
+
+export interface Session {
+  id: string;
+  userAgent?: string;
+  ip?: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
+}
+
+export interface CloudEvent {
+  id: string;
+  type: string;
+  at: string;
+  data: unknown;
+}
+
+export interface InstanceStats {
+  cpuPercent: number;
+  memoryMb: number;
+  heapUsedMb: number;
+  heapMaxMb: number;
+  players: number;
+  maxPlayers: number;
+  tps?: number;
+  mspt?: number;
+  uptimeSeconds: number;
+}
+
+export interface Instance {
+  id: string;
+  name: string;
+  kind: InstanceKind;
+  group: string;
+  software: SoftwareType;
+  minecraftVersion: string;
+  rootId?: string;
+  rootName?: string;
+  state: InstanceState;
+  desiredState: InstanceState;
+  persistent: boolean;
+  maintenance: boolean;
+  address?: string;
+  port: number;
+  memoryMb: number;
+  ramLimitMb: number;
+  cpuLimit: number;
+  stats?: InstanceStats;
+  lastError?: string;
+  crashes: number;
+  createdAt: string;
+  startedAt?: string;
+  stoppedAt?: string;
+}
+
+export interface CrashReport {
+  id: string;
+  instanceId: string;
+  instanceName: string;
+  group: string;
+  rootId?: string;
+  exitCode?: number;
+  reason: string;
+  logTail: string[];
+  at: string;
+}
+
+export interface FileEntry {
+  path: string;
+  directory: boolean;
+  size: number;
+  modifiedAt: string;
+}
+
+export interface FileContent {
+  path: string;
+  content: string;
+  sha256?: string;
+}
+
+export interface LogLines {
+  instanceId: string;
+  lines: string[];
+}
+
+export interface ResourceUsage {
+  cpuPercent: number;
+  loadAverage: number;
+  memoryUsedMb: number;
+  memoryTotalMb: number;
+  diskUsedMb: number;
+  diskTotalMb: number;
+  rxBytesPerSecond: number;
+  txBytesPerSecond: number;
+  uptimeSeconds: number;
+}
+
+export interface RootLimits {
+  reservedMemoryMb: number;
+  memoryOvercommit: number;
+  cpuOvercommit: number;
+  maxInstances: number;
+  portStart: number;
+  portEnd: number;
+}
+
+export interface Root {
+  id: string;
+  name: string;
+  description?: string;
+  hostname?: string;
+  publicAddress?: string;
+  privateAddress?: string;
+  network?: string;
+  region?: string;
+  latitude?: number;
+  longitude?: number;
+  tags: string[];
+  groups: string[];
+  priority: number;
+  state: RootState;
+  status: NodeStatus;
+  nodeId: string;
+  hardware?: { os: string; arch: string; cpuModel: string; cpuCores: number; memoryMb: number; diskMb: number; javaVersion: string };
+  usage?: ResourceUsage;
+  allocation: {
+    servers: number;
+    proxies: number;
+    allocatedMemoryMb: number;
+    allocatableMemoryMb: number;
+    allocatedCpu: number;
+    allocatableCpu: number;
+    allocatedDiskMb: number;
+  };
+  limits: RootLimits;
+  lastHeartbeat?: string;
+  createdAt: string;
+}
+
+export interface Node {
+  id: string;
+  name: string;
+  rootId: string;
+  status: NodeStatus;
+  remoteAddress?: string;
+  agentVersion?: string;
+  protocolVersion: number;
+  instances: number;
+  connectedSince?: string;
+  lastHeartbeat?: string;
+  enrolledAt?: string;
+}
+
+export interface ManagedProcess {
+  instanceId: string;
+  name: string;
+  pid: number;
+  state: InstanceState;
+  linked: boolean;
+  startedAt?: string;
+}
+
+export interface Enrollment {
+  rootId: string;
+  nodeId: string;
+  token: string;
+  expiresAt: string;
+  command: string;
+}
+
+export interface Group {
+  name: string;
+  type: SoftwareType;
+  minecraftVersion: string;
+  build?: number;
+  description?: string;
+  minServers: number;
+  maxServers: number;
+  memory: { min: number; max: number };
+  resources: { cpuLimit: number; ramLimit: number; diskMb: number };
+  scaling: {
+    enabled?: boolean;
+    minPlayers: number;
+    maxPlayers: number;
+    scaleUpThreshold: number;
+    scaleDownThreshold: number;
+    cpuThreshold: number;
+    cooldownSeconds: number;
+    manualCount?: number;
+  };
+  placement: { roots: string[]; excludeRoots: string[]; rootGroups: string[]; regions: string[]; tags: string[]; spread?: boolean };
+  recovery: {
+    onRootFailure: "REPROVISION" | "WAIT";
+    rootFailureDelaySeconds?: number;
+    restartOnCrash?: boolean;
+    maxCrashes?: number;
+    crashWindowSeconds?: number;
+  };
+  routing: { strategy: string; initial: boolean; priority: number; fallbackGroups: string[] };
+  templates: string[];
+  autoStart?: boolean;
+  persistent: boolean;
+  maintenance: boolean;
+  priority: number;
+  ports?: { start: number; end: number };
+  jvmArgs: string[];
+  properties: Record<string, string>;
+  variables: Record<string, string>;
+  startupTimeoutSeconds?: number;
+  stopTimeoutSeconds?: number;
+}
+
+export interface TemplateVersion {
+  version: number;
+  sha256: string;
+  sizeBytes: number;
+  files: number;
+  source?: string;
+  note?: string;
+  createdBy?: string;
+  createdAt: string;
+}
+
+export interface Template {
+  name: string;
+  scope: "GLOBAL" | "GROUP" | "SERVER";
+  parent?: string;
+  storage: "CENTRAL" | "NODE_LOCAL" | "HTTP";
+  description?: string;
+  activeVersion?: number;
+  exclusions: string[];
+  variables: Record<string, string>;
+  versions: TemplateVersion[];
+  createdAt: string;
+}
+
+export interface Rollout {
+  template: string;
+  version: number;
+  status: "RUNNING" | "COMPLETED" | "FAILED" | "ROLLED_BACK";
+  planned: string[];
+  updated: string[];
+  error?: string;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface Player {
+  uuid: string;
+  name: string;
+  proxyId?: string;
+  proxyName?: string;
+  serverId?: string;
+  serverName?: string;
+  connectedAt: string;
+}
+
+export interface PlayerSession {
+  uuid: string;
+  name: string;
+  proxyName?: string;
+  lastServer?: string;
+  connectedAt: string;
+  disconnectedAt?: string;
+}
+
+export interface MetricSeries {
+  subjectType: string;
+  subjectId: string;
+  stepSeconds: number;
+  points: { at: string; values: Record<string, number | undefined> }[];
+}
+
+export interface Alert {
+  id: string;
+  rule: string;
+  severity: Severity;
+  subjectType: string;
+  subjectId: string;
+  subjectName: string;
+  message: string;
+  openedAt: string;
+  resolvedAt?: string;
+}
+
+export interface Finding {
+  severity: Severity;
+  category: string;
+  subject: string;
+  message: string;
+  remedy: string;
+}
+
+export interface SystemStatistics {
+  roots: number;
+  rootsOnline: number;
+  nodes: number;
+  nodesOnline: number;
+  servers: number;
+  serversRunning: number;
+  proxies: number;
+  proxiesRunning: number;
+  players: number;
+  cpuCores: number;
+  cpuPercent: number;
+  memoryTotalMb: number;
+  memoryUsedMb: number;
+  memoryAllocatedMb: number;
+  memoryAllocatableMb: number;
+  diskTotalMb: number;
+  diskUsedMb: number;
+  rxBytesPerSecond: number;
+  txBytesPerSecond: number;
+}
+
+export interface SystemStatus {
+  controllerId: string;
+  leader: boolean;
+  epoch: number;
+  version: string;
+  health: string;
+  components: Record<string, string>;
+  openAlerts: number;
+  startedAt: string;
+}
+
+export interface SystemVersion {
+  version: string;
+  api: string;
+  protocolMin: number;
+  protocolMax: number;
+  minecraftVersions: string[];
+}
+
+export interface NetworkSettings {
+  name: string;
+  eulaAccepted: boolean;
+  statsIntervalSeconds: number;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  displayName?: string;
+  roles: string[];
+  enabled: boolean;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export interface Role {
+  name: string;
+  description?: string;
+  permissions: string[];
+  builtin: boolean;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  owner: string;
+  scopes: string[];
+  allowedIps: string[];
+  createdAt: string;
+  expiresAt?: string;
+  lastUsedAt?: string;
+  revokedAt?: string;
+  token?: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  actor: string;
+  actorType: string;
+  ip?: string;
+  action: string;
+  target?: string;
+  success: boolean;
+  details?: Record<string, unknown>;
+}
+
+export interface Page<T> {
+  items: T[];
+  next?: string;
+}
+
+export interface Module {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  state: string;
+  error?: string;
+  config: Record<string, unknown>;
+}
+
+export interface RootGroup {
+  name: string;
+  description?: string;
+  roots: string[];
+}

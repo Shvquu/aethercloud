@@ -25,7 +25,7 @@ public final class AuditRepository {
     public Page<AuditEntry> find(String actor, String action, Long before, int limit) {
         var entries = db.jdbc().sql("""
             SELECT * FROM audit_log
-            WHERE (:actor::text IS NULL OR actor = :actor::text) AND (:action::text IS NULL OR action LIKE :action::text || '%')
+            WHERE (:actor::text IS NULL OR actor = :actor::text) AND (:action::text IS NULL OR position(lower(:action::text) IN lower(action)) > 0)
               AND (:before::bigint IS NULL OR id < :before::bigint)
             ORDER BY id DESC LIMIT :limit""").param("actor", actor).param("action", action).param("before", before).param("limit", limit)
             .query((row, i) -> new AuditEntry(row.getLong("id"), Sql.instant(row, "at"), row.getString("actor"), row.getString("actor_type"),

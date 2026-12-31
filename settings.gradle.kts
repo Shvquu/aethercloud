@@ -50,6 +50,7 @@ include(
     "proxy:proxy-velocity",
     "modules:module-api",
     "modules:cloudflare",
+    "dashboard",
     "tests:e2e",
     "examples:sdk-example",
     "examples:module-example",
