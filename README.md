@@ -53,7 +53,7 @@ aether proxy group create Proxy --min 1
 aether monitor
 ```
 
-[INSTALLATION.md](documentation/INSTALLATION.md) has the details: HTTPS, more machines, Docker, upgrades and backups.
+[INSTALLATION.md](documentation/INSTALLATION.md) has the details: the dashboard from other computers (`sudo aether tunnel start`), HTTPS, more machines, Docker, upgrades and backups.
 
 ## Build with it
 

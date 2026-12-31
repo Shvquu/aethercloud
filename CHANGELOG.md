@@ -5,6 +5,8 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 ## Unreleased
 
 - **One command** installs everything on Debian or Ubuntu: `curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash`. It works with release 1.0.0, too.
+- **The dashboard from everywhere**: `sudo aether tunnel start` makes it reachable through a Cloudflare Tunnel, with HTTPS and without an open port. Without an account it gets a random address, with `--hostname` one of your own domain at
+  Cloudflare. See [INSTALLATION.md](documentation/INSTALLATION.md#cloudflare-tunnel).
 - **Backups of persistent servers**: by hand or on a schedule, while players are on the server, in the dashboard, with `aether backup`, the REST API and the SDK. A backup is checked before it is restored, the files it replaces are
   backed up first, and it stays when its server is deleted. Archives can lie on another disk or a network share, see [NODE.md](documentation/NODE.md#backups-of-persistent-servers). Upgrade the nodes, too.
 - **Updates with one command**: `sudo aether update` on the controller and `sudo aether-node update` on root servers download the newest release, check it and install it. Release 1.0.0 needs `upgrade.sh` of the new release once more.

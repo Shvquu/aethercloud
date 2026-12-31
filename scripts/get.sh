@@ -167,13 +167,16 @@ main() {
 
     local next="create your first servers and a proxy"
     [ -e /opt/aether/node ] || next="add your first root server"
+    local tunnel=""
+    # Release 1.0.0 does not have it.
+    [ ! -e /opt/aether/controller/tunnel.sh ] || tunnel=$'\n                 Or through Cloudflare, without an open port: sudo aether tunnel start'
     advertise=$(sed -n 's/^  advertise: *//p' /etc/aether/controller.yml)
     cat <<DONE
 
 AETHER $version is running.
 
   Dashboard      http://127.0.0.1:7400 on this machine. From another one:
-                 ssh -L 7400:127.0.0.1:7400 ${SUDO_USER:-root}@${advertise%:*}, then open http://localhost:7400
+                 ssh -L 7400:127.0.0.1:7400 ${SUDO_USER:-root}@${advertise%:*}, then open http://localhost:7400$tunnel
   Account        admin
   Password       sudo cat /var/lib/aether-controller/initial-admin-password
   Root servers   join at $advertise. Open this port in your firewall if you want to add more machines.

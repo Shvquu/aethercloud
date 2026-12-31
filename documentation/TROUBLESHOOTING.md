@@ -32,7 +32,8 @@ load and the disk of the database.
 
 ## Sign-in and dashboard
 
-**The page cannot be reached from another computer.** Intended at first: the controller listens on 127.0.0.1 until you set up [HTTPS](INSTALLATION.md#https). Use an SSH tunnel until then.
+**The page cannot be reached from another computer.** Intended at first: the controller listens on 127.0.0.1 until you set up [HTTPS](INSTALLATION.md#https) or a [Cloudflare Tunnel](INSTALLATION.md#cloudflare-tunnel).
+The second takes one command: `sudo aether tunnel start`.
 
 **The sign-in succeeds, but the next page asks again.** The browser does not send the cookie, because the page was opened with plain `http://` at an address that is not `localhost`. Use HTTPS or
 a tunnel.
@@ -41,6 +42,12 @@ a tunnel.
 all visitors for one.
 
 **The dashboard does not update by itself.** The web server in front does not pass on WebSocket connections. Compare it with the [examples](INSTALLATION.md#https).
+
+**The address of the Cloudflare Tunnel does not work.** `aether tunnel status` shows whether the tunnel is connected, and the current address: a random one changes with every start. A new address can take a
+minute to be known everywhere. If the tunnel is not connected, `journalctl -u aether-tunnel -n 30` shows why; often a firewall blocks outgoing connections to port 7844. The page of Cloudflare with "502" means
+that the controller does not run, or that the service entered at Cloudflare is not `http://127.0.0.1:7400`.
+
+**An upload ends with 413 behind Cloudflare.** Cloudflare limits the size, on the free plan to 100 MB. Upload on the controller's machine: `aether login --url http://127.0.0.1:7400`, then `aether template upload`.
 
 **Password forgotten.** See [CONTROLLER.md](CONTROLLER.md#everyday-commands).
 

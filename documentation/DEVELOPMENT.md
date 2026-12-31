@@ -39,6 +39,7 @@ To try things, `./gradlew :tests:e2e:stack` starts a controller, two nodes and s
 | `./gradlew compatibilityCheck` | Compiles both plugins against every supported version of Paper and Velocity, and checks that the released jar links to each |
 | `dashboard/e2e` | The dashboard in a browser, including accessibility |
 | `tests/install/run.sh ubuntu:24.04` | Installs with the one command of `scripts/get.sh`, upgrades, updates with `aether update`, backs up, restores and restarts a fresh machine (a container with systemd) |
+| `tests/install/tunnel.sh ubuntu:24.04` | Opens a real Cloudflare Tunnel with a random address and uses the dashboard through it. Runs on GitHub when the tunnel changes, and is not required, because it depends on Cloudflare |
 | `tests/install/docker.sh` | The same for the container images |
 | `tests/libraries/run.sh` | Publishes the libraries to a directory, and uses them from a project with Gradle and one with Maven |
 

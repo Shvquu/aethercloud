@@ -1,0 +1,28 @@
+name: Cloudflare Tunnel
+# Opens a real tunnel. Not part of the build, which should not fail when Cloudflare has a problem.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/tunnel.yml
+      - deployment/install/controller/tunnel.sh
+      - deployment/systemd/aether-tunnel.service
+      - tests/install/tunnel.sh
+      - tests/install/cloudflare-api.py
+permissions:
+  contents: read
+concurrency:
+  group: tunnel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tunnel:
+    name: The dashboard through a tunnel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: ./gradlew dist
+      - run: tests/install/tunnel.sh ubuntu:24.04
+      - run: tests/install/tunnel.sh debian:13
