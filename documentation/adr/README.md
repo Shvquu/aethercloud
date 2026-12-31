@@ -22,3 +22,4 @@ others and take the next number.
 | [15](0015-updates-on-each-machine.md) | An update is a command on each machine, not a button in the dashboard |
 | [16](0016-persistence-can-be-switched.md) | Persistence can be switched while servers exist |
 | [17](0017-backups-on-the-node.md) | Nodes back up persistent servers themselves, as plain archives |
+| [18](0018-what-players-see-is-in-the-group.md) | What players see of a proxy is part of its group and changes without a restart |

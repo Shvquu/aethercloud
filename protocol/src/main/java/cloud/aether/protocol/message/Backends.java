@@ -1,5 +1,6 @@
 package cloud.aether.protocol.message;
 
+import cloud.aether.api.model.ProxySpec;
 import cloud.aether.api.model.RoutingSpec;
 import cloud.aether.protocol.Messages.Name;
 
@@ -23,8 +24,28 @@ public final class Backends {
                           boolean maintenance, String minecraftVersion) {
     }
 
-    /** Routing rules of a server group. */
-    public record GroupRoute(String group, RoutingSpec routing, boolean maintenance) {
+    /**
+     * Rules of a server group.
+     *
+     * @param kickAtMaintenance whether players have to leave when maintenance begins; false if the controller does not know this setting
+     * @param messages          texts of the group that come before those of the proxy
+     */
+    public record GroupRoute(String group, RoutingSpec routing, boolean maintenance, boolean kickAtMaintenance, Map<String, String> messages) {
+        public GroupRoute {
+            messages = messages == null ? Map.of() : messages;
+        }
+
+        public GroupRoute(String group, RoutingSpec routing, boolean maintenance) {
+            this(group, routing, maintenance, false, null);
+        }
+    }
+
+    /** What the proxies of a group show and tell. Unlike the maintenance of an instance, this one does not include that it is about to stop. */
+    public record ProxyGroup(String group, ProxySpec settings, boolean maintenance, boolean kickAtMaintenance, Map<String, String> messages) {
+        public ProxyGroup {
+            settings = settings == null ? ProxySpec.defaults() : settings;
+            messages = messages == null ? Map.of() : messages;
+        }
     }
 
     /** A running proxy with the public address that players can use. */
@@ -32,16 +53,22 @@ public final class Backends {
     }
 
     @Name("backends.snapshot")
-    public record Snapshot(long revision, List<Backend> backends, List<GroupRoute> groups, List<Proxy> proxies) {
+    public record Snapshot(long revision, List<Backend> backends, List<GroupRoute> groups, List<Proxy> proxies,
+                           List<ProxyGroup> proxyGroups) {
         public Snapshot {
             proxies = proxies == null ? List.of() : proxies;
+            proxyGroups = proxyGroups == null ? List.of() : proxyGroups;
+        }
+
+        public Snapshot(long revision, List<Backend> backends, List<GroupRoute> groups, List<Proxy> proxies) {
+            this(revision, backends, groups, proxies, null);
         }
     }
 
-    /** Applies on top of {@code baseRevision}; groups and proxies are null without changes; a receiver at another revision asks for a snapshot with {@link Resync}. */
+    /** Applies on top of {@code baseRevision}; groups, proxies and proxy groups are null without changes; a receiver at another revision asks for a snapshot with {@link Resync}. */
     @Name("backends.delta")
     public record Delta(long baseRevision, long revision, List<Backend> upserts, List<String> removals, List<GroupRoute> groups,
-                        List<Proxy> proxies) {
+                        List<Proxy> proxies, List<ProxyGroup> proxyGroups) {
     }
 
     @Name("backends.resync")
@@ -54,6 +81,7 @@ public final class Backends {
         private final Map<String, Backend> backends = new LinkedHashMap<>();
         private List<GroupRoute> groups = List.of();
         private List<Proxy> proxies = List.of();
+        private List<ProxyGroup> proxyGroups = List.of();
 
         public synchronized void apply(Snapshot snapshot) {
             revision = snapshot.revision();
@@ -61,6 +89,7 @@ public final class Backends {
             snapshot.backends().forEach(b -> backends.put(b.instanceId(), b));
             groups = List.copyOf(snapshot.groups());
             proxies = List.copyOf(snapshot.proxies());
+            proxyGroups = List.copyOf(snapshot.proxyGroups());
         }
 
         /** Returns false when the delta does not fit and a snapshot is needed. */
@@ -77,6 +106,9 @@ public final class Backends {
             if (delta.proxies() != null) {
                 proxies = List.copyOf(delta.proxies());
             }
+            if (delta.proxyGroups() != null) {
+                proxyGroups = List.copyOf(delta.proxyGroups());
+            }
             return true;
         }
 
@@ -85,7 +117,7 @@ public final class Backends {
         }
 
         public synchronized Snapshot snapshot() {
-            return new Snapshot(revision, new ArrayList<>(backends.values()), groups, proxies);
+            return new Snapshot(revision, new ArrayList<>(backends.values()), groups, proxies, proxyGroups);
         }
     }
 
@@ -101,10 +133,11 @@ public final class Backends {
         }
         boolean groupsChanged = !from.groups().equals(to.groups());
         boolean proxiesChanged = !from.proxies().equals(to.proxies());
-        if (upserts.isEmpty() && old.isEmpty() && !groupsChanged && !proxiesChanged) {
+        boolean proxyGroupsChanged = !from.proxyGroups().equals(to.proxyGroups());
+        if (upserts.isEmpty() && old.isEmpty() && !groupsChanged && !proxiesChanged && !proxyGroupsChanged) {
             return null;
         }
         return new Delta(from.revision(), to.revision(), upserts, List.copyOf(old.keySet()), groupsChanged ? to.groups() : null,
-            proxiesChanged ? to.proxies() : null);
+            proxiesChanged ? to.proxies() : null, proxyGroupsChanged ? to.proxyGroups() : null);
     }
 }

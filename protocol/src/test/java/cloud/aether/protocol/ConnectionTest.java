@@ -1,7 +1,9 @@
 package cloud.aether.protocol;
 
+import cloud.aether.api.model.ProxySpec;
 import cloud.aether.common.AetherException;
 import cloud.aether.common.ErrorCode;
+import cloud.aether.common.util.Json;
 import cloud.aether.protocol.message.Backends;
 import cloud.aether.protocol.message.NodeMessages;
 import org.junit.jupiter.api.AfterEach;
@@ -16,6 +18,7 @@ import java.net.Socket;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -149,6 +152,10 @@ class ConnectionTest {
         assertThat(view.snapshot()).isEqualTo(to);
         assertThat(view.apply(Backends.diff(from, to))).isFalse();
         assertThat(Backends.diff(to, new Backends.Snapshot(3, List.of(b2), List.of(), null))).isNull();
+        var look = new ProxySpec(null, List.of(new ProxySpec.Motd("Hello", null, null, null)), null);
+        var changed = new Backends.Snapshot(3, List.of(b2), List.of(), null, List.of(new Backends.ProxyGroup("Proxy", look, true, true, Map.of("maintenance", "Later"))));
+        assertThat(view.apply(Json.read(Json.write(Backends.diff(to, changed)), Backends.Delta.class))).isTrue();
+        assertThat(view.snapshot()).isEqualTo(changed);
     }
 
     private static void await(java.util.function.BooleanSupplier condition) {

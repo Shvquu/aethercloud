@@ -55,6 +55,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
     private LinkClient link;
     private PlayerTracker tracker;
     private RoutingListener routing;
+    private Maintenance maintenance;
     private Settings settings;
 
     @Inject
@@ -74,14 +75,22 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             log.warn("This proxy was not started by an AETHER node; AETHER-Proxy has nothing to do");
             return;
         }
-        settings = Settings.load(directory);
+        settings = Settings.load(directory, log);
         tracker = new PlayerTracker(link, travellers);
         routing = new RoutingListener(proxy, router, travellers, settings, link::instance, log);
         proxy.getEventManager().register(this, tracker);
+        maintenance = new Maintenance(proxy, router, travellers, settings, routing, this::connect);
+        var tablist = new Tablist(proxy, router, settings, link::instance, () -> System.currentTimeMillis() / 1000);
         proxy.getEventManager().register(this, routing);
+        proxy.getEventManager().register(this, new ServerList(proxy, router, settings, link::instance));
+        proxy.getEventManager().register(this, tablist);
         proxy.getChannelRegistrar().register(CHANNEL);
         registerCommands();
         proxy.getScheduler().buildTask(this, this::probe).repeat(Duration.ofSeconds(5)).schedule();
+        proxy.getScheduler().buildTask(this, () -> {
+            tablist.refresh();
+            maintenance.enforce();
+        }).repeat(Duration.ofSeconds(1)).schedule();
         Provider.set(this);
         link.start();
     }
@@ -161,7 +170,8 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             return CompletableFuture.completedFuture(false);
         }
         return connect(player, server.get()).thenApply(ok -> {
-            if (!ok) {
+            // Those who are kept out by maintenance have already been told.
+            if (!ok && (!router.isInMaintenance(target.name()) || player.hasPermission(Travellers.BYPASS))) {
                 player.sendMessage(routing.unavailable(target.name()));
             }
             return ok;
@@ -216,7 +226,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
                 router.markUnavailable(from);
                 router.fallback(from, travellers.of(player)).flatMap(routing::registered).ifPresent(target -> connect(player, target).thenAccept(ok -> {
                     if (ok) {
-                        player.sendMessage(settings.text("message.moved", Travellers.name(target)));
+                        player.sendMessage(routing.moved(from, Travellers.name(target)));
                     }
                 }));
             }
@@ -251,6 +261,8 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
     public void backendsChanged(Backends.Snapshot backends) {
         router.apply(backends);
         registry.apply(backends);
+        settings.apply(backends, link.instance().group());
+        maintenance.enforce();
     }
 
     @Override
@@ -362,7 +374,8 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
         }
         var target = route(uuid, group);
         if (target.isEmpty()) {
-            player.get().sendMessage(routing.unavailable(group));
+            var closed = router.group(group).filter(router::isGroupInMaintenance).filter(g -> !player.get().hasPermission(Travellers.BYPASS));
+            player.get().sendMessage(closed.map(routing::groupMaintenance).orElseGet(() -> routing.unavailable(group)));
             return CompletableFuture.completedFuture(false);
         }
         return connect(player.get(), target.get());

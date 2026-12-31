@@ -78,6 +78,23 @@ class RouterTest {
     }
 
     @Test
+    void maintenanceOfAGroupSendsItsPlayersAwayIfWanted() {
+        var closed = new Backends.GroupRoute("A", RoutingSpec.defaults(), true, true, java.util.Map.of("maintenance", "Closed"));
+        var stays = new Backends.GroupRoute("B", RoutingSpec.defaults(), true, false, null);
+        network(List.of(closed, stays), server("A-1", 1, 0, true), server("B-1", 1, 0, true));
+        assertThat(router.mustLeaveAnywhere()).isTrue();
+        assertThat(router.mustLeave("A-1")).isTrue();
+        assertThat(router.mustLeave("B-1")).isFalse();
+        assertThat(router.message("A-1", "maintenance")).contains("Closed");
+        assertThat(router.message("A-1", "moved")).isEmpty();
+        assertThat(router.message("B-1", "maintenance")).isEmpty();
+        // A single server that is in maintenance or about to be removed keeps its players.
+        network(List.of(group("A", null, true, 0, false)), server("A-1", 1, 0, true));
+        assertThat(router.mustLeaveAnywhere()).isFalse();
+        assertThat(router.mustLeave("A-1")).isFalse();
+    }
+
+    @Test
     void neverSendsPlayersWhereTheyCannotJoin() {
         network(List.of(group("A", null, true, 0, false), group("B", null, false, 0, true)),
             server("A-1", 10, 0, false), server("A-2", 3, 0, true), server("A-3", 7, 0, false), server("A-4", 0, 0, false), server("B-1", 0, 0, false));

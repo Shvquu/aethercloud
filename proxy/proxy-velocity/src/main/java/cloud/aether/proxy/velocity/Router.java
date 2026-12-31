@@ -182,6 +182,38 @@ final class Router {
         return backend != null && (backend.maintenance() || route != null && route.maintenance());
     }
 
+    private Optional<Backends.GroupRoute> routeOf(String server) {
+        return Optional.ofNullable(groupsOfServers.get(server)).map(state.groups::get);
+    }
+
+    /** Whether players have to leave this server because its group is in maintenance. */
+    boolean mustLeave(String server) {
+        return state.byName.containsKey(server) && routeOf(server).filter(Router::mustLeave).isPresent();
+    }
+
+    boolean mustLeaveAnywhere() {
+        return state.groups.values().stream().anyMatch(Router::mustLeave);
+    }
+
+    private static boolean mustLeave(Backends.GroupRoute group) {
+        return group.maintenance() && group.kickAtMaintenance();
+    }
+
+    /** Text that the group of a server has for its players, also when that server is gone. */
+    Optional<String> message(String server, String name) {
+        return routeOf(server).map(g -> g.messages().get(name));
+    }
+
+    /** The same for a group. */
+    Optional<String> groupMessage(String group, String name) {
+        return Optional.ofNullable(state.groups.get(group)).map(g -> g.messages().get(name));
+    }
+
+    boolean isGroupInMaintenance(String group) {
+        var route = state.groups.get(group);
+        return route != null && route.maintenance();
+    }
+
     boolean isKnown(String server) {
         return state.byName.containsKey(server);
     }
