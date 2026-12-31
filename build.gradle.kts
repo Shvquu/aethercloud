@@ -38,7 +38,7 @@ val bundle = tasks.register<Zip>("bundle") {
         eachFile { path = path.replaceFirst(Regex("^aether-([a-z]+)-[^/]+/"), "$name/$1/") }
     }
     from(layout.projectDirectory) {
-        include("CHANGELOG.md", "LICENSE*")
+        include("CHANGELOG.md", "LICENSE")
         into(name)
     }
 }

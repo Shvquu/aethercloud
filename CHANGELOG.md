@@ -17,4 +17,5 @@ The first version.
 - **Modules**: an interface for extensions of the controller.
 - **Libraries** for plugins, modules and programs in a public Maven repository, for Gradle and Maven without a token.
 - **One ZIP archive** per release with controller, node agent and command line, next to the single archives.
+- **License**: MIT.
 - **Installers** for Debian and Ubuntu with upgrades that undo themselves on failure, backups and restore, and container images.
