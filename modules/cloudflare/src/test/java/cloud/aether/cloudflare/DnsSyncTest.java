@@ -4,6 +4,7 @@ import cloud.aether.cloudflare.Status.Health;
 import cloud.aether.cloudflare.Status.State;
 import cloud.aether.common.AetherException;
 import cloud.aether.common.util.Json;
+import cloud.aether.module.testing.TestModuleContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,7 +14,7 @@ import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.List;
 
-import static cloud.aether.cloudflare.TestContext.proxy;
+import static cloud.aether.module.testing.TestModuleContext.proxy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,7 +23,7 @@ class DnsSyncTest {
     private static final String ZONE = "example.com";
 
     private final FakeCloudflare cloudflare = new FakeCloudflare(ZONE, "example.net");
-    private TestContext context;
+    private TestModuleContext context;
     private Accounts accounts;
     private Prober prober;
     private ChangeLog log;
@@ -37,7 +38,7 @@ class DnsSyncTest {
 
     private void start(String extra) {
         var previous = context;
-        context = new TestContext("{\"apiUrl\":\"" + cloudflare.apiUrl() + "\",\"resolverUrl\":\"" + cloudflare.resolverUrl() + "\"" + extra + "}");
+        context = new TestModuleContext("{\"apiUrl\":\"" + cloudflare.apiUrl() + "\",\"resolverUrl\":\"" + cloudflare.resolverUrl() + "\"" + extra + "}");
         if (previous != null) {
             context.stored.putAll(previous.stored);
             context.proxies.addAll(previous.proxies);

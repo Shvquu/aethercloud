@@ -2,24 +2,25 @@ package cloud.aether.cloudflare;
 
 import cloud.aether.cloudflare.Status.State;
 import cloud.aether.common.util.Json;
+import cloud.aether.module.testing.TestModuleContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
 
-import static cloud.aether.cloudflare.TestContext.proxy;
+import static cloud.aether.module.testing.TestModuleContext.proxy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SpectrumSyncTest {
     private final FakeCloudflare cloudflare = new FakeCloudflare("example.com");
     private final CloudflareApi api = new CloudflareApi(cloudflare.apiUrl(), Duration.ofMillis(5));
-    private TestContext context;
+    private TestModuleContext context;
     private ChangeLog log;
 
     private SpectrumSync start(boolean dryRun) {
-        context = new TestContext("{\"spectrum\":true,\"dryRun\":" + dryRun + ",\"apiUrl\":\"" + cloudflare.apiUrl() + "\"}");
+        context = new TestModuleContext("{\"spectrum\":true,\"dryRun\":" + dryRun + ",\"apiUrl\":\"" + cloudflare.apiUrl() + "\"}");
         var accounts = new Accounts(context, api);
         accounts.add("Main", FakeCloudflare.TOKEN);
         log = new ChangeLog(context.documents("changes"), 100);

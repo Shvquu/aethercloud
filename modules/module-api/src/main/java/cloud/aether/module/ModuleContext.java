@@ -58,7 +58,7 @@ public interface ModuleContext {
      */
     void proxyStrategy(String name, BiFunction<List<ProxyEndpoint>, ClientOrigin, List<ProxyEndpoint>> strategy);
 
-    /** Opens an alert unless the same rule already has one for the subject. */
+    /** Opens an alert unless the same rule already has one for the subject. The rule is shown as {@code <id>.<rule>}. */
     void alert(String rule, AlertView.Severity severity, String subject, String message);
 
     void resolveAlert(String rule, String subject);

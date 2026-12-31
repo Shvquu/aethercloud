@@ -1,4 +1,4 @@
-package cloud.aether.cloudflare;
+package cloud.aether.module.testing;
 
 import cloud.aether.api.model.AlertView;
 import cloud.aether.api.model.ClientOrigin;
@@ -14,9 +14,11 @@ import cloud.aether.common.util.Json;
 import cloud.aether.module.Cloud;
 import cloud.aether.module.Documents;
 import cloud.aether.module.ModuleContext;
+import cloud.aether.module.ModuleRequest;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -28,19 +30,58 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleBiFunction;
 
-/** The controller as far as the module needs it, with everything in memory and a network the test controls. */
-final class TestContext implements ModuleContext {
-    final JsonNode config;
-    final List<ProxyEndpoint> proxies = new CopyOnWriteArrayList<>();
-    final Map<String, Map<String, JsonNode>> stored = new ConcurrentHashMap<>();
-    final Map<String, String> alerts = new ConcurrentHashMap<>();
-    final List<String> events = new CopyOnWriteArrayList<>();
+/**
+ * A stand-in for the controller in unit tests of modules. Everything is in memory, the test decides what the network looks
+ * like, and nothing happens on its own: {@link #emit} delivers events, {@link #run} runs a repeated task once, and
+ * {@link #call} calls a route.
+ */
+public final class TestModuleContext implements ModuleContext {
+    /** A registered endpoint. */
+    private record Route(String method, String path, String permission, RouteHandler handler) {
+    }
 
-    TestContext(String config) {
+    /** What {@link Cloud#proxies} returns for the group {@code Proxy}. */
+    public final List<ProxyEndpoint> proxies = new CopyOnWriteArrayList<>();
+    /** Documents by collection and key. */
+    public final Map<String, Map<String, JsonNode>> stored = new ConcurrentHashMap<>();
+    /** Messages of the open alerts by rule. */
+    public final Map<String, String> alerts = new ConcurrentHashMap<>();
+    /** Published events, each as name and JSON data. */
+    public final List<String> events = new CopyOnWriteArrayList<>();
+    /** Commands to instances, such as {@code stop Lobby-1}. */
+    public final List<String> commands = new CopyOnWriteArrayList<>();
+    private final JsonNode config;
+    private final List<Consumer<CloudEvent>> listeners = new CopyOnWriteArrayList<>();
+    private final Map<String, Runnable> tasks = new ConcurrentHashMap<>();
+    private final List<Route> routes = new CopyOnWriteArrayList<>();
+
+    public TestModuleContext(String config) {
         this.config = Json.mapper().readTree(config);
     }
 
-    static ProxyEndpoint proxy(String name, String address, int port) {
+    /** Delivers an event to the module. */
+    public void emit(String type, Object data) {
+        var event = new CloudEvent("evt_test", type, Instant.now(), "test", Json.tree(data));
+        listeners.forEach(l -> l.accept(event));
+    }
+
+    /** Runs a repeated task once. */
+    public void run(String task) {
+        var found = tasks.get(task);
+        if (found == null) {
+            throw new AssertionError("No task " + task + ", only " + tasks.keySet());
+        }
+        found.run();
+    }
+
+    /** Calls a route by the path it was registered with. */
+    public Object call(String method, String path, Map<String, String> variables, Object body) throws Exception {
+        var route = routes.stream().filter(r -> r.method.equals(method) && r.path.equals(path)).findFirst()
+            .orElseThrow(() -> new AssertionError("No route " + method + " " + path));
+        return route.handler.handle(new ModuleRequest("tester", variables, Map.of(), body == null ? null : Json.tree(body)));
+    }
+
+    public static ProxyEndpoint proxy(String name, String address, int port) {
         return new ProxyEndpoint("ins_" + name, name, "Proxy", "root-of-" + name, null, null, null, 0, address, port, 0, 100, 0);
     }
 
@@ -142,59 +183,56 @@ final class TestContext implements ModuleContext {
 
         @Override
         public SystemStatistics statistics() {
-            throw new UnsupportedOperationException();
+            throw new UnsupportedOperationException("Not part of the test context");
         }
 
         @Override
         public InstanceView create(String group) {
-            throw new UnsupportedOperationException();
+            commands.add("create " + group);
+            return null;
         }
 
         @Override
         public void start(String instance) {
-            throw new UnsupportedOperationException();
+            commands.add("start " + instance);
         }
 
         @Override
         public void stop(String instance) {
-            throw new UnsupportedOperationException();
+            commands.add("stop " + instance);
         }
 
         @Override
         public void restart(String instance) {
-            throw new UnsupportedOperationException();
+            commands.add("restart " + instance);
         }
 
         @Override
         public void command(String instance, String line) {
-            throw new UnsupportedOperationException();
+            commands.add("command " + instance + " " + line);
         }
     }
 
-    // The unit tests call the parts of the module directly; routes and timers are covered with the real controller in tests/e2e.
-
     @Override
     public void route(String method, String path, String permission, RouteHandler handler) {
-        throw new UnsupportedOperationException();
+        routes.add(new Route(method, path, permission, handler));
     }
 
     @Override
     public void onEvent(Consumer<CloudEvent> handler) {
-        throw new UnsupportedOperationException();
+        listeners.add(handler);
     }
 
     @Override
     public void repeat(String name, Duration delay, Runnable task) {
-        throw new UnsupportedOperationException();
+        tasks.put(name, task);
     }
 
     @Override
     public void scheduler(ToDoubleBiFunction<GroupSpec, RootView> scorer) {
-        throw new UnsupportedOperationException();
     }
 
     @Override
     public void proxyStrategy(String name, BiFunction<List<ProxyEndpoint>, ClientOrigin, List<ProxyEndpoint>> strategy) {
-        throw new UnsupportedOperationException();
     }
 }

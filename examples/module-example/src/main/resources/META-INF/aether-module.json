@@ -1,0 +1,10 @@
+{
+  "id": "webhook",
+  "name": "Webhook notifications",
+  "version": "1.0.0",
+  "description": "Sends alerts and selected events to a webhook, for example of a Discord channel.",
+  "main": "com.example.webhook.WebhookModule",
+  "apiVersion": 1,
+  "permissions": ["modules.webhook.manage"],
+  "secrets": ["url"]
+}

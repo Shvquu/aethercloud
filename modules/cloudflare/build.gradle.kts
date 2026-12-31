@@ -9,6 +9,7 @@ description = "AETHER Cloudflare module: keeps DNS records and Spectrum applicat
 dependencies {
     compileOnly(project(":modules:module-api"))
     testImplementation(project(":modules:module-api"))
+    testImplementation(testFixtures(project(":modules:module-api")))
     testFixturesImplementation(project(":common"))
     testFixturesImplementation(libs.jackson.databind)
     testRuntimeOnly(libs.logback)
