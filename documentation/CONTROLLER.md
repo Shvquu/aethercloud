@@ -93,6 +93,7 @@ Alerts are raised and resolved by the controller. They appear in the dashboard, 
 | `root-unreachable` | critical | The agent of a root does not answer |
 | `root-memory`, `root-cpu` | warning | More than 95 % for two minutes |
 | `root-disk` | warning | More than 90 % of the disk is used |
+| `backup-failed` | warning | A scheduled backup of a persistent server failed |
 | `instance-failed` | critical | A server crashed too often and stays off |
 | `instance-pending` | warning | A server has waited for a place for a minute |
 | `instance-tps` | warning | Below 15 TPS for a minute |

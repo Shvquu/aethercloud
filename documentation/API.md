@@ -70,6 +70,7 @@ Modules add their own, below `modules.<id>.`. The third column of the tables bel
 | `instances.read`, `instances.write` | See servers and proxies; create, start, stop, restart and delete them |
 | `instances.console` | Read logs and send console commands |
 | `instances.files` | Read and change files of a server. They include its secrets, such as the Velocity forwarding secret |
+| `instances.backups` | Make, restore and delete backups of persistent servers. Restoring replaces all files of a server |
 | `templates.read`, `templates.write` | See and download templates; change and roll them out |
 | `players.read`, `players.write` | See players and their visits; send and kick them |
 | `monitoring.read` | Usage, metrics and alerts |
@@ -182,7 +183,19 @@ Server groups and proxy groups have the same endpoints and the same [definition]
 | `GET /servers/{id}/files/content`, `GET /proxies/{id}/files/content` | A text file up to 1 MiB, `?path=server.properties` → `{path, content, sha256}` | `instances.files` |
 | `PUT /servers/{id}/files/content`, `PUT /proxies/{id}/files/content` | `{path, content, sha256}`. `sha256` is the value from reading; a file that changed since then is refused with `CONFLICT` | `instances.files` |
 
+| `GET /servers/{id}/backups`, `GET /proxies/{id}/backups` | Its [backups](#backup), newest first | `instances.read` |
+| `POST /servers/{id}/backups`, `POST /proxies/{id}/backups` | `{note?}`. Copies the files of a persistent server, which may run. The event `BackupChanged` tells the result | `instances.backups` |
+
 Changes to files of dynamic servers are gone after their next start. Change the template instead.
+
+### Backups
+
+| Endpoint | Does | Permission |
+|---|---|---|
+| `GET /backups` | [Backups](#backup) of all persistent servers and proxies, also of deleted ones, newest first | `instances.read` |
+| `GET /backups/{id}` | One [backup](#backup) | `instances.read` |
+| `POST /backups/{id}/restore` | `{target?, keepCurrent?}`. Replaces the files of a stopped persistent server: `target`, or the one the backup was made of. The current files are backed up first unless `keepCurrent` is `false`. The event `BackupChanged` tells the result | `instances.backups` |
+| `DELETE /backups/{id}` | Deletes the files and the entry | `instances.backups` |
 
 ### Templates
 
@@ -282,6 +295,20 @@ States: `PENDING` (waiting for a root), `PREPARING` (files and software), `START
 (its root is unreachable). While something waits or has failed, `lastError` says why. `cpuPercent` of an instance is 100 for one full core;
 `tps` and `mspt` come from the plugin and are missing for proxies.
 
+### Backup
+
+```json
+{
+  "id": "bkp_01mb…", "state": "READY", "reason": "MANUAL", "note": "before the update", "instanceId": "srv_01mb…", "instanceName": "Survival-1",
+  "kind": "SERVER", "group": "Survival", "version": "26.3", "rootId": "root_01mb…", "rootName": "eu-1", "sizeBytes": 734003200, "dataBytes": 1288490188,
+  "files": 412, "warnings": [], "error": null, "createdAt": "2026-12-31T04:00:00Z", "finishedAt": "2026-12-31T04:01:12Z", "restoringTo": null,
+  "restoredAt": null
+}
+```
+
+States: `RUNNING`, `READY`, `FAILED`, and `RESTORING` while its files are copied to the server `restoringTo`. Reasons: `MANUAL`, `SCHEDULED`, and `BEFORE_RESTORE` for the files that another
+backup has replaced. `error` says why the backup failed; on one that is `READY`, why the last attempt to restore it failed.
+
 ### Metrics
 
 ```json
@@ -328,6 +355,8 @@ Each event has this form, with a `data` that depends on its type:
 | `ServerDeleted` | It and its files are gone | The [instance](#instance) | `instances.read` |
 | `InstanceStateChanged` | Any change of `state` | The [instance](#instance) | `instances.read` |
 | `ProxyStatusChanged` | Any change of a proxy's `state` | The [instance](#instance) | `instances.read` |
+| `BackupChanged` | A backup began, finished or failed, or is being restored | The [backup](#backup) | `instances.backups` |
+| `BackupDeleted` | A backup is gone | `{id, instanceId}` | `instances.backups` |
 | `PlayerConnected` | Somebody joined the network | `{uuid, name, proxyId, proxyName, serverId, serverName, connectedAt}` | `players.read` |
 | `PlayerSwitchedServer` | Somebody is on another server | The same, with the new server | `players.read` |
 | `PlayerDisconnected` | Somebody left | The same, with the last server | `players.read` |

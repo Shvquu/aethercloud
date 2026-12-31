@@ -9,6 +9,7 @@ Begin with `aether diagnostics`, or *Monitoring → Diagnostics* in the dashboar
 - [Servers do not start](#servers-do-not-start)
 - [Players](#players)
 - [Templates](#templates)
+- [Backups](#backups)
 - [Asking for help](#asking-for-help)
 
 ## Controller
@@ -95,6 +96,20 @@ writes the forwarding settings at every start; the file in the template may cont
 **A placeholder is still there as `${name}`.** No variable has this name, the file has an ending that is not [searched](CONFIGURATION.md#templates), or it is larger than 1 MiB.
 
 **A persistent server lost a change in a file.** A new version of the template replaced the file. The old one is in `.aether/backups` in the directory of the server. Keep files that differ between servers out of templates.
+
+## Backups
+
+**"The node … is too old for backups".** Upgrade the agent on this root to the version of the controller.
+
+**"The backups directory … does not exist; is its disk mounted?"** The directory from `node.yml` is missing. Mount it, or create it if it is new.
+
+**"Read-only file system" or "AccessDeniedException".** The service may only write to its own directory. [Allow the other one](NODE.md#keep-backups-on-another-machine), and check that it belongs to `aether-node`.
+
+**"The archive is missing on the node".** Somebody deleted or moved the file, or the directory was changed. If it returns, the backup is `READY` again after the next connect of the node.
+
+**"The server did not confirm that it saved its worlds".** It did not answer `save-all flush` within three minutes, because it hangs or a plugin replaces the command. The backup exists, but may lack the last changes.
+
+**"The backup lies on root …".** Nodes can only read their own directory. Restore to a server on that root, or [share the directory](NODE.md#keep-backups-on-another-machine).
 
 ## Asking for help
 

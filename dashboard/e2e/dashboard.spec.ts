@@ -122,6 +122,52 @@ test("starts and stops a server and moves players", async ({ page }) => {
   await expect(page.getByText("Mira is moving to Survival-1")).toBeVisible();
 });
 
+test("backs up a persistent server and restores it", async ({ page }) => {
+  await page.request.post("/api/v1/groups", {
+    headers: { "X-Aether-Client": "test" },
+    data: { name: "World", minecraftVersion: "26.3", persistent: true, minServers: 1, maxServers: 1, memory: { min: 128, max: 128 }, backup: { intervalHours: 24 } },
+  });
+  try {
+    await page.goto("/groups/edit/?name=World&kind=SERVER");
+    await expect(page.getByLabel("Make one every (h)")).toHaveValue("24");
+    await page.getByLabel("Keep", { exact: true }).fill("3");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("World was saved")).toBeVisible();
+    await expect.poll(async () => (await (await page.request.get("/api/v1/servers/World-1")).json()).state, { timeout: 40_000 }).toBe("RUNNING");
+    const { id } = await (await page.request.get("/api/v1/servers/World-1")).json();
+    await page.goto(`/servers/view/?id=${id}&tab=backups`);
+    await expect(page.getByText("There is no backup yet.")).toBeVisible();
+    await page.getByRole("button", { name: "Back up now" }).click();
+    await page.getByLabel("Note").fill("before the event");
+    await page.getByRole("dialog").getByRole("button", { name: "Back up" }).click();
+    const row = page.getByRole("row").filter({ hasText: "before the event" });
+    await expect(row.getByText("Ready")).toBeVisible({ timeout: 20_000 });
+
+    await row.getByRole("button", { name: /Actions/ }).click();
+    await page.getByRole("menuitem", { name: "Restore" }).click();
+    await expect(page.getByText("World-1 is running. Stop it first.")).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Restore" })).toBeDisabled();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect(page.getByRole("heading", { level: 1 }).getByText("Stopped")).toBeVisible({ timeout: 20_000 });
+    await row.getByRole("button", { name: /Actions/ }).click();
+    await page.getByRole("menuitem", { name: "Restore" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click();
+    await expect(row.getByText(/^Restored/)).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("row").filter({ hasText: "Before a restore" }).getByText("Ready")).toBeVisible();
+  } finally {
+    await page.request.delete("/api/v1/groups/World?force=true", { headers: { "X-Aether-Client": "test" } });
+  }
+  // The copies outlive the server.
+  await page.goto("/backups/");
+  const row = page.getByRole("row").filter({ hasText: "before the event" });
+  await expect(row).toContainText("World-1");
+  await row.getByRole("button", { name: /Actions/ }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test("uploads and deploys a template", async ({ page }) => {
   test.setTimeout(120_000);
   const directory = mkdtempSync(join(tmpdir(), "template-"));

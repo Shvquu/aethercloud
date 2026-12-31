@@ -97,6 +97,18 @@ These options work with each command:
 | `aether status` | Show the state of the cloud |
 | `aether version` | Show the versions of client and controller |
 
+### aether backup
+
+Manage backups of persistent servers and proxies.
+
+| Command | |
+| --- | --- |
+| `aether backup create NAME…` | Back up servers or proxies; they keep running<br>`--note NOTE` Why, for the list<br>`--no-wait` Return without waiting until the backups are finished |
+| `aether backup delete ID…` | Delete backups |
+| `aether backup info ID` | Show everything about one backup |
+| `aether backup list` | List backups, newest first<br>`--server NAME` Only backups of this server or proxy |
+| `aether backup restore ID` | Replace the files of a stopped server with those of a backup<br>`--to NAME` Another persistent server, for example when the original was deleted<br>`--discard-current` Do not back up the current files first<br>`--no-wait` Return without waiting until the files are in place |
+
 ### aether group
 
 Manage server groups.
@@ -155,7 +167,7 @@ Manage proxies and proxy groups.
 | --- | --- |
 | `aether proxy command NAME COMMAND…` | Send a command to the console |
 | `aether proxy create GROUP` | Create one or more in a group and start them<br>`-n`, `--count COUNT` How many (default: 1)<br>`--root ROOT` Root server to use instead of the best one<br>`--no-start` Only create<br>`--no-wait` Return without waiting until they run |
-| `aether proxy delete NAME…` | Delete, including all files |
+| `aether proxy delete NAME…` | Delete, including all files; backups stay |
 | `aether proxy info NAME` | Show everything about one |
 | `aether proxy list` | List with state, version, players and usage<br>`--group GROUP` Only this group<br>`--root ROOT` Only this root server<br>`--state STATE` Only this state: PENDING, PREPARING, STARTING, RUNNING, STOPPING, STOPPED, CRASHED, LOST |
 | `aether proxy logs NAME` | Show the console<br>`-n`, `--lines LINES` How many lines (default: 100)<br>`-f`, `--follow` Keep printing new lines |
@@ -205,7 +217,7 @@ Manage servers.
 | --- | --- |
 | `aether server command NAME COMMAND…` | Send a command to the console |
 | `aether server create GROUP` | Create one or more in a group and start them<br>`-n`, `--count COUNT` How many (default: 1)<br>`--root ROOT` Root server to use instead of the best one<br>`--no-start` Only create<br>`--no-wait` Return without waiting until they run |
-| `aether server delete NAME…` | Delete, including all files |
+| `aether server delete NAME…` | Delete, including all files; backups stay |
 | `aether server info NAME` | Show everything about one |
 | `aether server list` | List with state, version, players and usage<br>`--group GROUP` Only this group<br>`--root ROOT` Only this root server<br>`--state STATE` Only this state: PENDING, PREPARING, STARTING, RUNNING, STOPPING, STOPPED, CRASHED, LOST |
 | `aether server logs NAME` | Show the console<br>`-n`, `--lines LINES` How many lines (default: 100)<br>`-f`, `--follow` Keep printing new lines |

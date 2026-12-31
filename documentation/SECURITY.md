@@ -21,6 +21,7 @@ How AETHER protects a network, what it leaves to you, and how to report a weakne
 4. Give each person an account of their own, with the smallest role that is enough, and each program its own token with few permissions,
    an expiry date and, if possible, fixed addresses.
 5. Make [backups](INSTALLATION.md#backup-and-recovery) every night, and store them on another machine as carefully as passwords.
+   [Persistent servers](NODE.md#backups-of-persistent-servers) have their own.
 6. Install plugins only from sources you trust: a plugin can do whatever its server can do.
 
 ## Firewall
@@ -62,7 +63,7 @@ refused. There are four roles, and you can add more:
 Nobody can give an account, a role or a token more than they have themselves.
 
 **Some permissions are as powerful as a login on the root servers**: `groups.write`, `templates.write` and `instances.files` decide which
-programs run there, and `instances.console` can do everything an operator can do in the game, and more with some plugins. Give them only to people you
+programs run there, `instances.backups` can replace all files of a server with older ones, and `instances.console` can do everything an operator can do in the game, and more with some plugins. Give them only to people you
 would trust with that.
 
 Passwords have at least 12 characters and are stored as bcrypt hashes. A session is a random value in a cookie that scripts cannot read and
