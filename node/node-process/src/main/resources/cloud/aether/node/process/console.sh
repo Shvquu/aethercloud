@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Runs inside of a screen session: shows the console of a server and passes on what is typed. Ending this does not touch the server.
 # Arguments: console file, named pipe the server reads, process id of the server
 console=$1 input=$2 server=$3
