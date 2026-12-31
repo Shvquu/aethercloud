@@ -42,7 +42,8 @@ docker build -q --build-arg "BASE=$image" -t "aether-install-test:${image//[:\/]
 docker run -d --name "$name" --hostname cloud --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock -v "$dist:/dist:ro" \
     ${SOFTWARE:+-v "$SOFTWARE:/software:ro"} "aether-install-test:${image//[:\/]/-}" > /dev/null
 until_true 60 '[[ $(systemctl is-system-running) =~ running|degraded ]]'
-on 'cd /root && for archive in controller node; do tar -xzf /dist/aether-$archive-*.tar.gz; done && mv aether-controller-* controller && mv aether-node-* node'
+# The ZIP archive holds the same files as the tar.gz archives, which the container images are built from.
+on 'cd /root && unzip -q /dist/aether-[0-9]*.zip && mv aether-[0-9]*/controller aether-[0-9]*/node .'
 
 step "Installing the controller"
 on 'cd /root/controller && ./install.sh --with-redis --advertise 127.0.0.1:7420'

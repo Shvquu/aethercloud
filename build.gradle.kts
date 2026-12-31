@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import javax.inject.Inject
 
 // Module builds use the conventions in build-logic/. This file only holds repository-wide tasks.
 plugins {
@@ -16,11 +17,38 @@ dependencies {
     }
 }
 
+interface Archives {
+    @get:Inject
+    val operations: ArchiveOperations
+}
+
+// Everything in one file: aether-<version>.zip with the unpacked archives as the directories controller, node and cli.
+val bundle = tasks.register<Zip>("bundle") {
+    group = "distribution"
+    description = "Builds one ZIP archive with controller, node agent and command line."
+    val name = "aether-$version"
+    val archives = objects.newInstance<Archives>().operations
+    archiveFileName.set("$name.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("bundle"))
+    // The archives carry the right permissions, and scripts have to stay executable.
+    useFileSystemPermissions()
+    includeEmptyDirs = false
+    from(releases.elements.map { files -> files.map { it.asFile }.filter { it.name.endsWith(".tar.gz") }.map { archives.tarTree(it) } }) {
+        // aether-controller-1.0.0/install.sh becomes aether-1.0.0/controller/install.sh.
+        eachFile { path = path.replaceFirst(Regex("^aether-([a-z]+)-[^/]+/"), "$name/$1/") }
+    }
+    from(layout.projectDirectory) {
+        include("CHANGELOG.md", "LICENSE")
+        into(name)
+    }
+}
+
 // Collects everything an operator installs into build/dist.
 val dist = tasks.register<Sync>("dist") {
     group = "distribution"
     description = "Builds all installable AETHER artifacts into build/dist."
     from(releases)
+    from(bundle)
     from("deployment/docker/node-entrypoint.sh")
     into(layout.buildDirectory.dir("dist"))
     doLast {

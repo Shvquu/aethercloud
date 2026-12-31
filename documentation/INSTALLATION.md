@@ -51,6 +51,9 @@ cd aether-controller-*/
 sudo ./install.sh --advertise cloud.example.com:7420
 ```
 
+Or take `aether-<version>.zip`, which holds the controller, the node agent and the command line in one file. Unpack it with `unzip`, which keeps the
+scripts executable, and run the same installer in its directory `controller`, or `node` on a [root server](#root-servers).
+
 `--advertise` is the address under which root servers reach this machine. Without it, the installer takes the address the machine uses for
 the internet.
 
