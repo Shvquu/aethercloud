@@ -72,7 +72,7 @@ Modules add their own, below `modules.<id>.`. The third column of the tables bel
 | `instances.files` | Read and change files of a server. They include its secrets, such as the Velocity forwarding secret |
 | `instances.backups` | Make, restore and delete backups of persistent servers. Restoring replaces all files of a server |
 | `templates.read`, `templates.write` | See and download templates; change and roll them out |
-| `players.read`, `players.write` | See players and their visits; send and kick them |
+| `players.read`, `players.write` | See players and their visits; send and kick them, and show them messages |
 | `monitoring.read` | Usage, metrics and alerts |
 | `modules.read`, `modules.write` | See and configure modules |
 | `users.read`, `users.write` | See and change accounts and roles, and everybody's tokens |
@@ -81,6 +81,9 @@ Modules add their own, below `modules.<id>.`. The third column of the tables bel
 
 `groups.write`, `templates.write`, `instances.files` and `instances.console` decide what runs on the root servers. Give them only
 to people you would also give a login on those machines.
+
+Plugins on servers have permissions, too: those in [`plugin-permissions`](CONFIGURATION.md#groups) of their group. Nobody can give plugins a permission
+that they do not have themselves.
 
 ## Endpoints
 
@@ -154,6 +157,7 @@ Server groups and proxy groups have the same endpoints and the same [definition]
 | `POST /groups`, `POST /proxy-groups` | Creates one. Only `name` and, for servers, `minecraftVersion` are required | `groups.write` |
 | `GET /groups/{name}`, `GET /proxy-groups/{name}` | One definition | `groups.read` |
 | `PUT /groups/{name}`, `PUT /proxy-groups/{name}` | Replaces the definition. Fields left out get their defaults. Running servers use it after their next start. If servers have files and the group is no longer `persistent`, `?setFilesAside=true` has to [confirm that](NODE.md#persistent-servers) | `groups.write` |
+| `PATCH /groups/{name}`, `PATCH /proxy-groups/{name}` | Changes the settings in the body and keeps the others, also those inside of objects: `{"maxServers": 20, "variables": {"mode": "duels", "old": null}}`. `null` returns to the default ([JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396)). `?setFilesAside=true` as above | `groups.write` |
 | `DELETE /groups/{name}`, `DELETE /proxy-groups/{name}` | An empty group; with `?force=true` also its servers and their files | `groups.write` |
 | `POST /groups/{name}/maintenance`, `POST /proxy-groups/{name}/maintenance` | Closes the group for players; `{"enabled": false}` opens it | `groups.write` |
 | `POST /groups/{name}/scale`, `POST /proxy-groups/{name}/scale` | `{"count": 5}` sets the number, `{"count": null}` returns to automatic | `groups.write` |
@@ -226,7 +230,9 @@ curl -H "Authorization: Bearer $AETHER_TOKEN" -H "Content-Type: application/zip"
 | `GET /players` | Who is online, with proxy and server | `players.read` |
 | `GET /players/{id}` | One of them | `players.read` |
 | `GET /players/{id}/history` | Past visits, also of players who are offline, `?limit=50` | `players.read` |
-| `POST /players/{id}/send` | `{"server": "Lobby-1"}`. Needs an AETHER proxy | `players.write` |
+| `POST /players/{id}/send` | `{"server": "Lobby-1"}`, or `{"group": "Lobby"}` for the best server by the routing strategy of the group. Needs an AETHER proxy | `players.write` |
+| `POST /players/{id}/message` | Shows a [message](#message) | `players.write` |
+| `POST /players/broadcast` | `{"message": {…}}` shows a [message](#message) to everybody, with `"server": "Lobby-1"` or `"group": "Lobby"` only to those who are there → `{"players": 12}` | `players.write` |
 | `POST /players/{id}/kick` | `{"reason": "…"}` | `players.write` |
 
 ### Monitoring
@@ -308,6 +314,17 @@ States: `PENDING` (waiting for a root), `PREPARING` (files and software), `START
 
 States: `RUNNING`, `READY`, `FAILED`, and `RESTORING` while its files are copied to the server `restoringTo`. Reasons: `MANUAL`, `SCHEDULED`, and `BEFORE_RESTORE` for the files that another
 backup has replaced. `error` says why the backup failed; on one that is `READY`, why the last attempt to restore it failed.
+
+### Message
+
+```json
+{
+  "chat": "<green>The event begins", "actionBar": "Above the hotbar",
+  "title": {"title": "<gold>Event", "subtitle": "Come to spawn", "fadeInMillis": 500, "stayMillis": 3500, "fadeOutMillis": 1000}
+}
+```
+
+At least one of `chat`, `actionBar` and `title` is needed. Texts use [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/).
 
 ### Metrics
 

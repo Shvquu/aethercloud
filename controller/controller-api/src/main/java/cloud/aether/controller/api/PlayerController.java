@@ -1,6 +1,8 @@
 package cloud.aether.controller.api;
 
+import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.Permissions;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.api.model.PlayerSession;
 import cloud.aether.api.model.PlayerView;
 import cloud.aether.common.AetherException;
@@ -22,7 +24,15 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/players")
 class PlayerController {
-    record SendRequest(String server) {
+    /** Either a server, or a group whose routing strategy chooses one. */
+    record SendRequest(String server, String group) {
+    }
+
+    /** Without server and group, everybody sees the message. */
+    record BroadcastRequest(PlayerMessage message, String server, String group) {
+    }
+
+    record BroadcastResult(int players) {
     }
 
     record KickRequest(String reason) {
@@ -56,11 +66,42 @@ class PlayerController {
     @RequirePermission(Permissions.PLAYERS_WRITE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void send(@PathVariable String id, @RequestBody SendRequest request, HttpServletRequest http) {
-        if (request.server() == null) {
-            throw AetherException.invalid("server is required");
+        if ((request.server() == null) == (request.group() == null)) {
+            throw AetherException.invalid("Either server or group is required");
         }
-        Web.audit(http, "server", request.server());
-        core.players().send(core.players().require(id), request.server()).join();
+        var player = core.players().require(id);
+        if (request.group() != null) {
+            Web.audit(http, "group", request.group());
+            core.players().sendToGroup(player, core.groups().get(InstanceKind.SERVER, request.group()).name()).join();
+        } else {
+            Web.audit(http, "server", request.server());
+            core.players().send(player, request.server()).join();
+        }
+    }
+
+    @PostMapping("/{id}/message")
+    @RequirePermission(Permissions.PLAYERS_WRITE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void message(@PathVariable String id, @RequestBody PlayerMessage message) {
+        core.players().show(List.of(core.players().require(id)), message).join();
+    }
+
+    /** Shows a message to everybody, or to those on a server or in a group. */
+    @PostMapping("/broadcast")
+    @RequirePermission(Permissions.PLAYERS_WRITE)
+    BroadcastResult broadcast(@RequestBody BroadcastRequest request, HttpServletRequest http) {
+        if (request.server() != null && request.group() != null) {
+            throw AetherException.invalid("Only one of server and group is possible");
+        }
+        var receivers = core.players().online();
+        if (request.server() != null) {
+            Web.audit(http, "server", request.server());
+            receivers = core.players().on(core.view().requireInstance(null, request.server()));
+        } else if (request.group() != null) {
+            Web.audit(http, "group", request.group());
+            receivers = core.players().inGroup(core.groups().find(request.group()).name());
+        }
+        return new BroadcastResult(core.players().show(receivers, request.message()).join());
     }
 
     @PostMapping("/{id}/kick")

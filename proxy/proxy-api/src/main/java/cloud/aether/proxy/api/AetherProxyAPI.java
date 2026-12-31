@@ -1,5 +1,9 @@
 package cloud.aether.proxy.api;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -52,6 +56,21 @@ public interface AetherProxyAPI {
 
     /** Sends a player of this proxy to the best server of a group. The result tells whether they arrived. */
     CompletableFuture<Boolean> connectToGroup(UUID player, String group);
+
+    /** All players of the network: find, move, disconnect them and show them messages. */
+    default PlayerAPI getPlayerAPI() {
+        throw new UnsupportedOperationException("This implementation has no PlayerAPI");
+    }
+
+    /** All servers and proxies, also those that do not run: create, start, stop and change them. */
+    default ServerAPI getServerAPI() {
+        throw new UnsupportedOperationException("This implementation has no ServerAPI");
+    }
+
+    /** All groups with every setting. */
+    default GroupAPI getGroupAPI() {
+        throw new UnsupportedOperationException("This implementation has no GroupAPI");
+    }
 
     /** For AETHER-Proxy, and for tests of plugins that use the API. */
     final class Provider {

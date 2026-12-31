@@ -1,12 +1,15 @@
 package cloud.aether.sdk;
 
 import cloud.aether.api.model.ClientOrigin;
+import cloud.aether.api.model.GroupBuilder;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.ProxyEndpoint;
+import cloud.aether.common.util.Json;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 import static cloud.aether.sdk.Transport.body;
 import static cloud.aether.sdk.Transport.encode;
@@ -49,6 +52,23 @@ public final class Groups {
      */
     public CompletableFuture<GroupSpec> update(GroupSpec spec, boolean setFilesAside) {
         return http.send("PUT", one(spec.name()) + query("setFilesAside", setFilesAside), spec, GroupSpec.class);
+    }
+
+    /**
+     * Changes settings of a group: {@code edit("BedWars", group -> group.instances(4, 20))}. Only what {@code change} sets to another value is sent,
+     * so settings that others change at the same time stay as they are.
+     */
+    public CompletableFuture<GroupSpec> edit(String name, Consumer<GroupBuilder> change) {
+        return edit(name, change, false);
+    }
+
+    /** {@code setFilesAside} as in {@link #update(GroupSpec, boolean)}. */
+    public CompletableFuture<GroupSpec> edit(String name, Consumer<GroupBuilder> change, boolean setFilesAside) {
+        return get(name).thenCompose(before -> {
+            var builder = before.edit();
+            change.accept(builder);
+            return http.send("PATCH", one(before.name()) + query("setFilesAside", setFilesAside), Json.diff(before, builder.build()), GroupSpec.class);
+        });
     }
 
     /** {@code force} also deletes the group's instances. */

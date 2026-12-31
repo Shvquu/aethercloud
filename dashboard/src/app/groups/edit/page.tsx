@@ -200,6 +200,12 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
           </Section>
         )}
 
+        <Section title="Plugins" description="What plugins on these instances may do in the whole cloud, through PlayerAPI, ServerAPI and GroupAPI. You can only give permissions you have yourself.">
+          <Field label="Permissions of plugins" className="sm:col-span-2 xl:col-span-3" hint="players, instances and groups with .read, .write or .*, also instances.console and instances.backups. Separated by commas. groups.write and instances.console allow control over all roots.">
+            {(id) => <ListInput id={id} placeholder="players.read, instances.read" value={draft.pluginPermissions ?? ["players.read", "instances.read"]} onChange={(pluginPermissions) => set({ pluginPermissions })} />}
+          </Field>
+        </Section>
+
         <Section title="Placement" description="Without rules, the root with the most free capacity is used. Lists are separated by commas.">
           <Field label="Only these roots" hint={roots.data && `Known: ${roots.data.map((r) => r.name).join(", ") || "none yet"}`}>{(id) => <ListInput id={id} value={draft.placement.roots ?? []} onChange={(value) => placement({ roots: value })} />}</Field>
           <Field label="Never these roots">{(id) => <ListInput id={id} value={draft.placement.excludeRoots ?? []} onChange={(excludeRoots) => placement({ excludeRoots })} />}</Field>

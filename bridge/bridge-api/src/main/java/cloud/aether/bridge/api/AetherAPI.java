@@ -1,5 +1,9 @@
 package cloud.aether.bridge.api;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
+
 /**
  * Entry point for plugins on a Minecraft server that belongs to an AETHER network.
  *
@@ -9,6 +13,9 @@ package cloud.aether.bridge.api;
  *
  * Every method of the API can be called from any thread, and none waits for the network: information about other servers
  * comes from a local copy that the node keeps up to date, and actions return a future.
+ *
+ * <p>The managers know what this server sees. {@link #getPlayerAPI()}, {@link #getServerAPI()} and {@link #getGroupAPI()} ask the controller, and
+ * so reach everything; the group of this server needs the permission for it.
  */
 public interface AetherAPI {
     /**
@@ -41,4 +48,19 @@ public interface AetherAPI {
 
     /** Services that plugins on this server offer to each other. */
     ServiceManager getServiceManager();
+
+    /** All players of the network: find, move, disconnect them and show them messages. */
+    default PlayerAPI getPlayerAPI() {
+        throw new UnsupportedOperationException("This implementation has no PlayerAPI");
+    }
+
+    /** All servers and proxies, also those that do not run: create, start, stop and change them. */
+    default ServerAPI getServerAPI() {
+        throw new UnsupportedOperationException("This implementation has no ServerAPI");
+    }
+
+    /** All groups with every setting. */
+    default GroupAPI getGroupAPI() {
+        throw new UnsupportedOperationException("This implementation has no GroupAPI");
+    }
 }

@@ -247,6 +247,41 @@ class ApiTest {
     }
 
     @Test
+    void changesSingleSettingsOfGroups() throws Exception {
+        call(admin, "POST", "/groups", GROUP.formatted("Patched"));
+        var changed = call(admin, "PATCH", "/groups/Patched", "{\"maxServers\":7,\"variables\":{\"a\":\"1\"},\"pluginPermissions\":[\"players.*\"]}");
+        assertThat(changed.status()).as(changed.raw().body()).isEqualTo(200);
+        assertThat(changed.body().path("maxServers").asInt()).isEqualTo(7);
+        assertThat(changed.text("minecraftVersion")).isEqualTo("26.3");
+        assertThat(call(admin, "PATCH", "/groups/Patched", "{\"variables\":{\"a\":null}}").body().path("variables")).isEmpty();
+        assertThat(call(admin, "PATCH", "/groups/Patched", "{\"maxServers\":\"many\"}").status()).isEqualTo(400);
+        assertThat(call(admin, "PATCH", "/groups/Patched", "{\"name\":\"Other\"}").status()).isEqualTo(400);
+        assertThat(call(admin, "PATCH", "/groups/nope", "{}").status()).isEqualTo(404);
+        assertThat(call(admin, "PATCH", "/proxies/groups/Patched", "{}").status()).isIn(404, 405);
+        // Whoever cannot kick players cannot let plugins do it for them. What the group allows already is not theirs.
+        var editor = token("groups.read", "groups.write");
+        assertThat(call(editor, "PATCH", "/groups/Patched", "{\"maxServers\":8}").status()).isEqualTo(200);
+        var refused = call(editor, "PATCH", "/groups/Patched", "{\"pluginPermissions\":[\"instances.console\"]}");
+        assertThat(refused.status()).isEqualTo(403);
+        assertThat(refused.text("message")).contains("instances.console");
+        assertThat(call(editor, "POST", "/groups", GROUP.formatted("Sly").replace("}", ",\"pluginPermissions\":[\"*\"]}")).status()).isEqualTo(403);
+        assertThat(call(editor, "PUT", "/groups/Patched", GROUP.formatted("Patched").replace("}", ",\"pluginPermissions\":[\"*\"]}")).status()).isEqualTo(403);
+        assertThat(call(token("groups.read"), "PATCH", "/groups/Patched", "{}").status()).isEqualTo(403);
+    }
+
+    @Test
+    void writesToPlayers() throws Exception {
+        assertThat(call(admin, "POST", "/players/broadcast", "{\"message\":{\"chat\":\"Hello\"}}").body().path("players").asInt(-1)).isZero();
+        assertThat(call(admin, "POST", "/players/broadcast", "{\"message\":{}}").status()).isEqualTo(400);
+        assertThat(call(admin, "POST", "/players/broadcast", "{}").status()).isEqualTo(400);
+        assertThat(call(admin, "POST", "/players/broadcast", "{\"message\":{\"chat\":\"x\"},\"group\":\"nope\"}").status()).isEqualTo(404);
+        assertThat(call(admin, "POST", "/players/broadcast", "{\"message\":{\"chat\":\"x\"},\"group\":\"a\",\"server\":\"b\"}").status()).isEqualTo(400);
+        assertThat(call(admin, "POST", "/players/Alex/message", "{\"chat\":\"Hello\"}").status()).isEqualTo(404);
+        assertThat(call(admin, "POST", "/players/Alex/send", "{}").status()).isEqualTo(400);
+        assertThat(call(token("players.read"), "POST", "/players/broadcast", "{\"message\":{\"chat\":\"Hello\"}}").status()).isEqualTo(403);
+    }
+
+    @Test
     void protectsBackups() throws Exception {
         assertThat(call(admin, "POST", "/groups", "{\"name\":\"World\",\"minecraftVersion\":\"26.3\",\"persistent\":true}").status()).isEqualTo(201);
         assertThat(call(admin, "POST", "/servers", "{\"group\":\"World\",\"start\":false}").status()).isEqualTo(201);
@@ -355,6 +390,9 @@ class ApiTest {
         assertThat(call(token("groups.read"), "GET", "/modules/hello/api/greeting/Bo", null).status()).isEqualTo(403);
         assertThat(call(admin, "POST", "/modules/hello/api/note", "{\"a\":1}").status()).isEqualTo(204);
         assertThat(call(admin, "GET", "/modules/hello/api/note", null).body().path("a").asInt()).isEqualTo(1);
+        var lobby = call(admin, "POST", "/modules/hello/api/lobbies/FromModule", "{}");
+        assertThat(lobby.status()).as(lobby.raw().body()).isEqualTo(200);
+        assertThat(call(admin, "GET", "/groups/FromModule", null).body().path("priority").asInt()).isEqualTo(3);
         assertThat(db.database().jdbc().sql("SELECT config::text FROM modules").query(String.class).single()).doesNotContain("s3cret");
         assertThat(call(admin, "POST", "/modules/hello/disable", null).text("state")).isEqualTo("INSTALLED");
     }

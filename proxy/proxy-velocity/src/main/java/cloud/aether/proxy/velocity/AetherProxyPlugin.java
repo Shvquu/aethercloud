@@ -1,9 +1,14 @@
 package cloud.aether.proxy.velocity;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.common.AetherException;
 import cloud.aether.common.AetherVersion;
 import cloud.aether.link.LinkClient;
 import cloud.aether.link.PlayerChannel;
+import cloud.aether.protocol.CloudCalls;
 import cloud.aether.protocol.message.Backends;
 import cloud.aether.protocol.message.LinkMessages;
 import cloud.aether.protocol.message.NodeMessages;
@@ -28,6 +33,7 @@ import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -53,6 +59,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
     private final Travellers travellers = new Travellers(System::nanoTime);
     private final ServerRegistry registry;
     private LinkClient link;
+    private CloudCalls calls;
     private PlayerTracker tracker;
     private RoutingListener routing;
     private Maintenance maintenance;
@@ -75,6 +82,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             log.warn("This proxy was not started by an AETHER node; AETHER-Proxy has nothing to do");
             return;
         }
+        calls = new CloudCalls(link::call);
         settings = Settings.load(directory, log);
         tracker = new PlayerTracker(link, travellers);
         routing = new RoutingListener(proxy, router, travellers, settings, link::instance, log);
@@ -287,6 +295,38 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
         });
     }
 
+    @Override
+    public CompletableFuture<Void> sendToGroup(UUID uuid, String group, String server) {
+        var player = proxy.getPlayer(uuid).orElseThrow(() -> AetherException.notFound("Player", uuid.toString()));
+        return connectToGroup(uuid, group).thenAccept(ok -> {
+            if (!ok) {
+                throw AetherException.conflict(player.getUsername() + " could not be connected to a server of group " + group);
+            }
+        });
+    }
+
+    @Override
+    public void show(List<UUID> players, PlayerMessage message) {
+        for (var uuid : players) {
+            proxy.getPlayer(uuid).ifPresent(player -> show(player, message));
+        }
+    }
+
+    private void show(Player player, PlayerMessage message) {
+        if (message.chat() != null) {
+            player.sendMessage(settings.render(message.chat()));
+        }
+        if (message.actionBar() != null) {
+            player.sendActionBar(settings.render(message.actionBar()));
+        }
+        var title = message.title();
+        if (title != null) {
+            player.showTitle(Title.title(title.title() == null ? Component.empty() : settings.render(title.title()),
+                title.subtitle() == null ? Component.empty() : settings.render(title.subtitle()),
+                Title.Times.times(Duration.ofMillis(title.fadeInMillis()), Duration.ofMillis(title.stayMillis()), Duration.ofMillis(title.fadeOutMillis()))));
+        }
+    }
+
     /** Hands the players over to other proxies, if there are any and the client is able to follow. */
     @Override
     public CompletableFuture<Void> stopping(String reason, int seconds) {
@@ -379,5 +419,20 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             return CompletableFuture.completedFuture(false);
         }
         return connect(player.get(), target.get());
+    }
+
+    @Override
+    public PlayerAPI getPlayerAPI() {
+        return calls.players();
+    }
+
+    @Override
+    public ServerAPI getServerAPI() {
+        return calls.servers();
+    }
+
+    @Override
+    public GroupAPI getGroupAPI() {
+        return calls.groups();
     }
 }

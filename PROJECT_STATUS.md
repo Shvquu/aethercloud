@@ -31,7 +31,7 @@ under *Next development tasks*.
 | Templates | Versions, inheritance, placeholders, rolling update with automatic return, central, local or from HTTPS |
 | Access | Roles, permissions, tokens with scopes, expiry and fixed addresses, limits, audit log |
 | Clients | Dashboard, CLI with JSON output and completion, SDK, WebSocket events, Prometheus |
-| Extension | Controller modules, routing strategies, plugin APIs; libraries in a public Maven repository |
+| Extension | Controller modules, routing strategies, plugin APIs with PlayerAPI, ServerAPI and GroupAPI for the whole network and permissions for each group; libraries in a public Maven repository |
 | Operation | Installers for Debian and Ubuntu, also with one command, update command with automatic return, backup and restore, images, standby controllers |
 
 ## Missing features

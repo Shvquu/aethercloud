@@ -1,5 +1,6 @@
 package cloud.aether.sdk;
 
+import cloud.aether.api.model.PlayerMessage;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -95,6 +96,18 @@ class TransportTest {
             var server = client.servers().list().join().getFirst();
             assertThat(server.name()).isEqualTo("A");
             assertThat(server.state()).isNull();
+        }
+    }
+
+    @Test
+    void editsOnlyWhatChanges() throws Exception {
+        try (var client = AetherClient.builder().url(controller(200, "{\"name\":\"Lobby\",\"minecraftVersion\":\"26.3\",\"variables\":{\"a\":\"1\"}}")).build()) {
+            client.groups().edit("lobby", group -> group.instances(2, 5).variable("a", null).variable("b", "2")).join();
+            assertThat(requests.getLast()).contains("PATCH /api/v1/groups/Lobby").endsWith("{\"minServers\":2,\"maxServers\":5,\"variables\":{\"a\":null,\"b\":\"2\"}}");
+        }
+        try (var client = AetherClient.builder().url(controller(200, "{\"players\":3}")).build()) {
+            assertThat(client.players().broadcastToGroup("Lobby", PlayerMessage.chat("Hello")).join()).isEqualTo(3);
+            assertThat(requests.getLast()).contains("POST /api/v1/players/broadcast").contains("\"chat\":\"Hello\"").endsWith("\"group\":\"Lobby\"}");
         }
     }
 

@@ -182,6 +182,7 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `kick-at-maintenance` | `true` | When maintenance begins, players of a server group are moved to its fallback groups, and those of a proxy group are disconnected. `false`: they can stay |
 | `messages` | `{}` | Texts for players, see [VELOCITY.md](VELOCITY.md#messages) |
 | `proxy.tablist`, `proxy.motd`, `proxy.maintenance-motd` | empty | Only for proxy groups: [tab list](VELOCITY.md#tab-list) and [server list](VELOCITY.md#server-list) |
+| `plugin-permissions` | `[players.read, instances.read]` | What plugins on these servers may do through [PlayerAPI, ServerAPI and GroupAPI](BRIDGE.md#permissions-of-plugins) |
 | `priority` | `0` | When there is not enough room, groups with higher values come first |
 | `ports.start`, `ports.end` | range of the root | |
 | `jvm-args` | `[]` | More options for Java, beginning with `-X` or `-D`. Options that run other programs are refused |

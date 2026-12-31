@@ -25,10 +25,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /** The agent on a root server: receives work from the controller, runs it, and reports what happens. */
 public final class NodeAgent implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(NodeAgent.class);
+
+    /** Deleting a group with its instances takes longest. */
+    private static final Duration CALL_TIMEOUT = Duration.ofSeconds(95);
 
     private final NodeConfig config;
     private final MachineMonitor monitor;
@@ -127,6 +131,11 @@ public final class NodeAgent implements AutoCloseable {
         public Backends.Snapshot backends() {
             return backends.snapshot();
         }
+
+        @Override
+        public CompletableFuture<NodeMessages.CloudResult> call(NodeMessages.CloudCall call) {
+            return controller.request(call, NodeMessages.CloudResult.class, CALL_TIMEOUT);
+        }
     }
 
     /** What the controller may ask for. */
@@ -182,7 +191,9 @@ public final class NodeAgent implements AutoCloseable {
                     Thread.ofPlatform().name("aether-restart").start(restart);
                     return null;
                 })
-                .onRequest(NodeMessages.SendPlayer.class, (c, m) -> links.request(m.proxyInstanceId(), new LinkMessages.SendPlayer(m.uuid(), m.server()), Void.class))
+                .onRequest(NodeMessages.SendPlayer.class, (c, m) -> links.request(m.proxyInstanceId(), new LinkMessages.SendPlayer(m.uuid(), m.server(), m.group()),
+                    Void.class))
+                .onRequest(NodeMessages.ShowMessage.class, (c, m) -> links.request(m.instanceId(), new LinkMessages.ShowMessage(m.players(), m.message()), Void.class))
                 .onRequest(NodeMessages.KickPlayer.class, (c, m) -> links.request(m.instanceId(), new LinkMessages.KickPlayer(m.uuid(), m.reason()), Void.class))
                 .onEvent(Backends.Snapshot.class, (c, m) -> {
                     backends.apply(m);

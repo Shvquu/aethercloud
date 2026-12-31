@@ -6,6 +6,7 @@ import cloud.aether.api.model.FileEntry;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.InstanceStats;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.api.model.ResourceUsage;
 import cloud.aether.protocol.Messages.Name;
 import tools.jackson.databind.JsonNode;
@@ -249,9 +250,32 @@ public final class NodeMessages {
     public record ManagedProcess(String instanceId, String name, long pid, InstanceState state, boolean linked, Instant startedAt) {
     }
 
-    /** Sends a player to another server through the proxy they are connected to. */
+    /**
+     * Sends a player to another server through the proxy they are connected to.
+     *
+     * @param group when not null, the proxy chooses a server of this group; {@code server} is for proxies that do not know the field
+     */
     @Name("player.send")
-    public record SendPlayer(String proxyInstanceId, UUID uuid, String server) {
+    public record SendPlayer(String proxyInstanceId, UUID uuid, String server, String group) {
+    }
+
+    /** Shows a message to players on a proxy, or on a server they have joined directly. */
+    @Name("player.show-message")
+    public record ShowMessage(String instanceId, List<UUID> players, PlayerMessage message) {
+    }
+
+    /**
+     * What a plugin asks of the controller. The node vouches for the instance, and the controller checks its group's permissions.
+     *
+     * @param operation see {@link cloud.aether.protocol.CloudCalls}
+     */
+    @Name("cloud.call")
+    public record CloudCall(String instanceId, String operation, JsonNode arguments) {
+    }
+
+    /** @param value null when there is nothing to return */
+    @Name("cloud.result")
+    public record CloudResult(JsonNode value) {
     }
 
     @Name("player.kick")

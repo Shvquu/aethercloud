@@ -105,6 +105,10 @@ trust, or servers of other people, on roots of their own, chosen with `placement
 Every server and proxy gets a token of its own for the connection to its agent, in a file only for its user. A plugin cannot speak for another server that way.
 [Messages](BRIDGE.md#messages-between-servers) can be sent by every plugin of the network.
 
+Plugins can control the cloud as far as [`plugin-permissions`](BRIDGE.md#permissions-of-plugins) of their group allows. By default they can only see players and servers.
+The controller checks each call. Because servers on a root are not separated, count with a harmful plugin having the permissions of all groups on its root. `groups.write` and
+`instances.console` are as good as control over all root servers: give them only to groups whose plugins you trust, and keep those on roots of their own.
+
 ## Secrets
 
 | Secret | Where |
@@ -132,6 +136,9 @@ sudo systemctl start aether-controller
 Every change is recorded with account or token, address, time, endpoint and result, including changes that were refused, and sign-ins. Console
 commands are recorded with their text, because they change servers; so do not type passwords into a console. The log can be read with
 `audit.read`, not changed through the API, and is kept for a year (`cluster.retention.audit-days`).
+
+Changes by plugins are recorded with the name of their server, those by modules with the id of the module. Sending players and showing them messages is
+not, because plugins do that all the time.
 
 ## Personal data
 

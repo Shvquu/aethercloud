@@ -29,10 +29,11 @@ public final class NodeEvents {
     private final NodeGateway nodes;
     private final EventBus events;
     private final BackupService backups;
+    private final CloudApi api;
 
     public NodeEvents(RootRepository roots, InstanceRepository instances, ClusterState state, ClusterView view, InstanceService service,
                       PlayerService players, TemplateService templates, BackendDirectory backends, ConsoleHub consoles, Settings settings,
-                      NodeGateway nodes, EventBus events, BackupService backups) {
+                      NodeGateway nodes, EventBus events, BackupService backups, CloudApi api) {
         this.roots = roots;
         this.instances = instances;
         this.state = state;
@@ -46,6 +47,7 @@ public final class NodeEvents {
         this.nodes = nodes;
         this.events = events;
         this.backups = backups;
+        this.api = api;
     }
 
     public Handshake.NodeSettings settings() {
@@ -112,6 +114,13 @@ public final class NodeEvents {
 
     public void onBackendsResync(Root root) {
         backends.resync(root.node().id());
+    }
+
+    /** Carries out what a plugin asks for, with the permissions of its group. */
+    public NodeMessages.CloudResult onCloudCall(Root root, NodeMessages.CloudCall call) {
+        var source = instances.find(call.instanceId()).filter(i -> root.id().equals(i.rootId()))
+            .orElseThrow(() -> AetherException.notFound("Instance", call.instanceId()));
+        return new NodeMessages.CloudResult(api.call(source, call.operation(), call.arguments()));
     }
 
     /** Relays a plugin message to the nodes that host its recipients. */
