@@ -84,6 +84,10 @@ public final class InstanceFiles {
         variables.put("aether.port", String.valueOf(start.port()));
         variables.put("aether.version", start.version());
         variables.put("aether.max-players", String.valueOf(start.maxPlayers()));
+        if (start.software() == SoftwareType.CUSTOM) {
+            // AETHER does not know its configuration files, so its template has to pass this on.
+            variables.put("aether.forwarding-secret", start.forwardingSecret());
+        }
         return variables;
     }
 

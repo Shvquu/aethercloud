@@ -53,7 +53,7 @@ final class TemplateCommand {
                        @Option(names = "--storage", description = "${COMPLETION-CANDIDATES} (default: CENTRAL)") TemplateStorage storage,
                        @Option(names = "--parent", description = "Template to build on") String parent,
                        @Option(names = "--description") String description,
-                       @Option(names = "--variable", paramLabel = "NAME=VALUE", description = "Value for \\${NAME} in files") Map<String, String> variables,
+                       @Option(names = "--variable", paramLabel = "NAME=VALUE", description = "Value that replaces the placeholder of this name in files; repeat it for several") Map<String, String> variables,
                        @Option(names = "--from", paramLabel = "PATH", description = "Directory or zip archive with the files") Path source) {
         cli.await(cli.client().templates().create(new TemplateRequest(name, scope, parent, storage, description, null, variables)));
         var result = source == null ? cli.await(cli.client().templates().get(name)) : upload(name, source, null);

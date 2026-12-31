@@ -181,4 +181,22 @@ class ClusterTest {
         assertThat(cluster.members("Slow").getFirst().lastError()).contains("not ready within 5 seconds");
         assertThatThrownBy(() -> cluster.core.instances().command(cluster.members("Slow").getFirst(), "x")).hasMessageContaining("not running");
     }
+
+    @Test
+    void runsServerJarsFromTemplates() throws Exception {
+        cluster.addNode("eu");
+        var template = cluster.nodeDirectory("eu").resolve("templates/own");
+        Files.createDirectories(template.resolve("config"));
+        Cluster.launcher(template.resolve("server.jar"), FakeServer.class.getName(), System.getProperty("java.class.path"));
+        Files.writeString(template.resolve("server.properties"), "server-port=${aether.port}\nmotd=${greeting} ${unknown}\n");
+        Files.writeString(template.resolve("config/paper-global.yml"), "secret: \"${aether.forwarding-secret}\"\n");
+        cluster.core.templates().create(cloud.aether.common.util.Json.read("{\"name\":\"own\",\"storage\":\"NODE_LOCAL\"}", cloud.aether.api.model.TemplateRequest.class));
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Own\",\"type\":\"CUSTOM\",\"minecraftVersion\":\"1.21.11\",\"templates\":[\"own\"],\"minServers\":1,"
+            + "\"variables\":{\"greeting\":\"Hi\"}," + SMALL + "}");
+        cluster.await(() -> cluster.members("Own").size() == 1 && cluster.members("Own").getFirst().state() == InstanceState.RUNNING);
+        var server = cluster.members("Own").getFirst();
+        var files = cluster.nodeDirectory("eu").resolve("instances").resolve(server.id());
+        assertThat(files.resolve("server.properties")).hasContent("server-port=" + server.port() + "\nmotd=Hi ${unknown}\n");
+        assertThat(files.resolve("config/paper-global.yml")).content().contains(cluster.core.settings().forwardingSecret());
+    }
 }

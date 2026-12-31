@@ -15,6 +15,10 @@ dependencyResolutionManagement {
         providers.gradleProperty("aether.platformRepo").orNull?.let { path ->
             maven(uri(path)) { name = "aetherPlatform" }
         }
+        exclusiveContent {
+            forRepository { maven(rootDir.resolve("gradle/repository")) { name = "replacements" } }
+            filter { includeVersion("net.kyori", "adventure-bom", "4.25.0-SNAPSHOT") }
+        }
         mavenCentral()
         maven("https://repo.papermc.io/repository/maven-public/") {
             name = "papermc"

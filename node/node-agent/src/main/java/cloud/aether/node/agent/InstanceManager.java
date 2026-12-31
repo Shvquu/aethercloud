@@ -6,6 +6,7 @@ import cloud.aether.common.AetherException;
 import cloud.aether.common.ErrorCode;
 import cloud.aether.common.crypto.Hashing;
 import cloud.aether.common.crypto.SecretBox;
+import cloud.aether.common.minecraft.Compatibility;
 import cloud.aether.common.minecraft.SoftwareType;
 import cloud.aether.common.util.SafePaths;
 import cloud.aether.common.util.Threads;
@@ -202,7 +203,7 @@ final class InstanceManager {
             if (spec.software() == SoftwareType.CUSTOM) {
                 files.prepare(spec, nodeName, directory);
                 jar = directory.resolve("server.jar");
-                javaVersion = 21;
+                javaVersion = Compatibility.requiredJava(spec.software(), spec.version());
                 jarArguments = List.of();
                 if (!Files.isRegularFile(jar)) {
                     throw AetherException.conflict("CUSTOM software needs a template that contains server.jar");

@@ -269,6 +269,10 @@ public final class Main implements Runnable {
     }
 
     private static int execute(Cli cli, PrintWriter out, PrintWriter err, String... args) {
+        return commandLine(cli, out, err).execute(args);
+    }
+
+    static CommandLine commandLine(Cli cli, PrintWriter out, PrintWriter err) {
         var line = new CommandLine(new Main(cli), new CommandLine.IFactory() {
             @Override
             public <K> K create(Class<K> type) throws Exception {
@@ -295,7 +299,7 @@ public final class Main implements Runnable {
             }
             return CliException.FAILED;
         });
-        return line.execute(args);
+        return line;
     }
 
     public static void main(String[] args) {

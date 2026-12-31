@@ -45,10 +45,9 @@ public final class Compatibility {
     public static int requiredJava(SoftwareType software, String version) {
         return switch (software) {
             case VELOCITY -> version.startsWith("3.") ? VELOCITY_3_JAVA : VELOCITY_4_JAVA;
-            case PAPER, PURPUR -> familyOf(MinecraftVersion.parse(version))
+            case PAPER, PURPUR, CUSTOM -> familyOf(MinecraftVersion.parse(version))
                 .orElseThrow(() -> new IllegalArgumentException("Minecraft " + version + " is not supported by AETHER"))
                 .minJava();
-            case CUSTOM -> 21;
         };
     }
 }

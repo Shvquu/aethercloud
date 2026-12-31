@@ -29,3 +29,9 @@ artifacts {
     add("release", tasks.distZip)
     add("installation", tasks.installDist.map { it.destinationDir }) { builtBy(tasks.installDist) }
 }
+
+tasks.test {
+    // CommandReferenceTest compares the commands with the documentation, or writes them there.
+    inputs.file(rootProject.file("documentation/CLI.md")).withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("aether.update-documentation", providers.gradleProperty("updateDocumentation").isPresent)
+}
