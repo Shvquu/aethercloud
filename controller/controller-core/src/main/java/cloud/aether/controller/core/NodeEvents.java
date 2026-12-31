@@ -82,7 +82,9 @@ public final class NodeEvents {
     }
 
     public void onOutput(Root root, NodeMessages.InstanceOutput output) {
-        consoles.onOutput(output);
+        if (consoles.isWatched(output.instanceId()) && instances.find(output.instanceId()).filter(i -> root.id().equals(i.rootId())).isPresent()) {
+            consoles.onOutput(output);
+        }
     }
 
     public void onPlayer(Root root, NodeMessages.PlayerEvent event) {

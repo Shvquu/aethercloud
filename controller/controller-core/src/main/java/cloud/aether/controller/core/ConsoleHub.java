@@ -50,6 +50,10 @@ public final class ConsoleHub {
         }
     }
 
+    boolean isWatched(String instanceId) {
+        return viewers.containsKey(instanceId);
+    }
+
     void onOutput(NodeMessages.InstanceOutput output) {
         viewers.getOrDefault(output.instanceId(), List.of()).forEach(v -> v.accept(output.lines()));
     }

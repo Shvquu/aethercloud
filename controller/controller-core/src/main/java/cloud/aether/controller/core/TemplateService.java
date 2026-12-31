@@ -40,6 +40,7 @@ import java.util.zip.ZipFile;
  * nodes fetch them in chunks over their existing connection and verify the digest.
  */
 public final class TemplateService {
+    private static final long MAX_ARCHIVE = 4L * 1024 * 1024 * 1024;
     private static final int MAX_FILES = 50_000;
     private static final long MAX_UNPACKED = 16L * 1024 * 1024 * 1024;
     private static final int MAX_DEPTH = 10;
@@ -139,7 +140,7 @@ public final class TemplateService {
         try {
             Files.createDirectories(directory.resolve(name));
             temp = Files.createTempFile(directory.resolve(name), "upload", ".tmp");
-            Files.copy(archive, temp, StandardCopyOption.REPLACE_EXISTING);
+            store(archive, temp);
             int files = inspect(temp);
             var sha256 = Hashing.sha256Hex(temp);
             versionLock.lock();
@@ -163,6 +164,20 @@ public final class TemplateService {
         }
         changed(name);
         return get(name);
+    }
+
+    private static void store(InputStream archive, Path target) throws IOException {
+        var buffer = new byte[64 * 1024];
+        long size = 0;
+        try (var out = Files.newOutputStream(target)) {
+            for (int n; (n = archive.read(buffer)) > 0; ) {
+                size += n;
+                if (size > MAX_ARCHIVE) {
+                    throw AetherException.invalid("A template archive can have at most 4 GiB");
+                }
+                out.write(buffer, 0, n);
+            }
+        }
     }
 
     /** Registers an archive on an HTTPS server as the next version. */

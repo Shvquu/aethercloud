@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,9 +35,9 @@ final class FileAccess {
         try (var children = Files.list(directory)) {
             var entries = new ArrayList<FileEntry>();
             for (var child : children.sorted().limit(MAX_ENTRIES).toList()) {
-                boolean isDirectory = Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS);
-                entries.add(new FileEntry(root.toAbsolutePath().normalize().relativize(child).toString().replace('\\', '/'), isDirectory,
-                    isDirectory ? 0 : Files.size(child), Files.getLastModifiedTime(child, LinkOption.NOFOLLOW_LINKS).toInstant()));
+                var attributes = Files.readAttributes(child, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                entries.add(new FileEntry(root.toAbsolutePath().normalize().relativize(child).toString().replace('\\', '/'), attributes.isDirectory(),
+                    attributes.isDirectory() ? 0 : attributes.size(), attributes.lastModifiedTime().toInstant()));
             }
             return entries;
         } catch (IOException e) {

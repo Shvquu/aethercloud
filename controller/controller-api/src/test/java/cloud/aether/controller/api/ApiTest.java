@@ -142,6 +142,19 @@ class ApiTest {
     }
 
     @Test
+    void refusesOversizedBodiesAndTreatsEncodedPathsLikePlainOnes() throws Exception {
+        var login = call(null, "POST", "/auth/login", "{\"username\":\"admin\",\"password\":\"" + "x".repeat(20_000) + "\"}");
+        assertThat(login.status()).isEqualTo(400);
+        assertThat(login.text("message")).contains("larger than 16 KiB");
+        assertThat(call(admin, "POST", "/groups", "{\"name\":\"" + "x".repeat(9 << 20) + "\"}").text("message")).contains("larger than");
+        for (var path : List.of("/%61pi/v1/roots", "/api/v1/%72oots", "/api/v1/roots;x=1", "/api;x/v1/roots")) {
+            assertThat(send(HttpRequest.newBuilder(URI.create(url + path))).status()).as(path).isIn(400, 401, 404);
+        }
+        assertThat(send(HttpRequest.newBuilder(URI.create(url + "/%61pi/v1/roots")).header("Authorization", "Bearer " + admin)).raw().headers()
+            .firstValue("Cache-Control")).contains("no-store");
+    }
+
+    @Test
     void browsersUseACookieAndNeedTheHeaderForChanges() throws Exception {
         call(admin, "POST", "/users", "{\"username\":\"browser\",\"password\":\"long enough password 1\",\"roles\":[\"administrator\"]}");
         var login = send(HttpRequest.newBuilder(URI.create(url + "/api/v1/auth/login")).header("Content-Type", "application/json").header("X-Aether-Client", "dashboard")

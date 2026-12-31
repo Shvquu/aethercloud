@@ -19,6 +19,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -26,6 +27,10 @@ import java.util.Set;
 @Component
 @Order(0)
 class SecurityFilter extends OncePerRequestFilter {
+    /** Enough for a text file of 1 MiB in JSON. Template archives are streamed to disk and have a limit of their own. */
+    private static final int MAX_BODY = 8 * 1024 * 1024;
+    private static final int MAX_ANONYMOUS_BODY = 16 * 1024;
+    private static final List<String> ARCHIVES = List.of("application/zip", "application/octet-stream");
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
     private final AccountService accounts;
@@ -54,7 +59,8 @@ class SecurityFilter extends OncePerRequestFilter {
         if (https) {
             response.setHeader("Strict-Transport-Security", "max-age=31536000");
         }
-        if (!request.getRequestURI().startsWith("/api/")) {
+        // The decoded path, because /%61pi/ reaches the API as well.
+        if (!request.getServletPath().startsWith("/api/")) {
             chain.doFilter(request, response);
             return;
         }
@@ -66,7 +72,9 @@ class SecurityFilter extends OncePerRequestFilter {
             fail(request, response, e);
             return;
         }
-        chain.doFilter(request, response);
+        var signedIn = Web.principal(request).isPresent();
+        var archive = signedIn && request.getContentType() != null && ARCHIVES.stream().anyMatch(request.getContentType()::startsWith);
+        chain.doFilter(archive ? request : new LimitedRequest(request, signedIn ? MAX_BODY : MAX_ANONYMOUS_BODY), response);
     }
 
     private void authenticate(HttpServletRequest request, String ip) {
@@ -93,11 +101,11 @@ class SecurityFilter extends OncePerRequestFilter {
     /** The right-most address that is not one of our own reverse proxies; anything further left can be forged. */
     private String clientAddress(HttpServletRequest request) {
         var address = request.getRemoteAddr();
-        var forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded == null || trustedProxies.isEmpty()) {
+        if (trustedProxies.isEmpty()) {
             return address;
         }
-        var hops = forwarded.split(",");
+        // A proxy may add a header of its own after one that the client sent.
+        var hops = String.join(",", Collections.list(request.getHeaders("X-Forwarded-For"))).split(",");
         for (int i = hops.length - 1; i >= 0 && IpRange.anyContains(trustedProxies, address); i--) {
             var hop = hops[i].strip();
             if (!IpRange.isValid(hop) || hop.contains("/")) {
