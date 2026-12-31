@@ -26,7 +26,7 @@ under *Next development tasks*.
 | --- | --- |
 | Roots | Any number, joined with a token that works once; limits, tags, regions, root groups; maintenance, drain, disable |
 | Servers | Paper, Purpur and own jars; dynamic and persistent, and a group can change between both; backups with schedule and restore; console, files, crash reports, metrics |
-| Proxies | Velocity groups on several roots, routing, fallback, forced hosts, transfer before a planned stop, directory for load balancers |
+| Proxies | Velocity groups on several roots, routing, fallback, forced hosts, tab list, server list, maintenance of the network and of server groups, own messages, transfer before a planned stop, directory for load balancers |
 | Scaling and recovery | By players and processor, cooldown, manual override; restart after crashes; replacement when a root fails |
 | Templates | Versions, inheritance, placeholders, rolling update with automatic return, central, local or from HTTPS |
 | Access | Roles, permissions, tokens with scopes, expiry and fixed addresses, limits, audit log |

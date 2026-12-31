@@ -1,4 +1,4 @@
-# 18. A command sets up cloudflared for the dashboard
+# 19. A command sets up cloudflared for the dashboard
 
 Status: accepted, December 2026
 

@@ -56,7 +56,8 @@ public final class GroupService {
     }
 
     /**
-     * Replaces the definition. Running instances keep their settings until they restart; routing and maintenance apply at once. Instances of a
+     * Replaces the definition. Running instances keep their settings until they restart; routing, maintenance, messages and
+     * what proxies show apply at once. Instances of a
      * group that becomes persistent keep the files they have now.
      *
      * @param setFilesAside confirms that the instances of a group that is no longer persistent start with fresh files from their next start
@@ -134,7 +135,8 @@ public final class GroupService {
             groups.update(new GroupSpec(group.name(), group.type(), group.minecraftVersion(), group.build(), group.description(), 0, group.maxServers(),
                 group.memory(), group.resources(), ScalingSpec.defaults(), group.placement(), group.recovery(), group.routing(), group.templates(), false,
                 group.persistent(), true, group.priority(), group.ports(), group.jvmArgs(), group.properties(), group.variables(),
-                group.startupTimeoutSeconds(), group.stopTimeoutSeconds(), group.backup()));
+                group.startupTimeoutSeconds(), group.stopTimeoutSeconds(), group.backup(), group.kickAtMaintenance(),
+                group.messages(), group.proxy()));
             removeInstances(group);
         }
         groups.delete(group.name());
