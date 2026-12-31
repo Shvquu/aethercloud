@@ -1,0 +1,24 @@
+name: Pull request
+# The rules for pull requests that a program can check. They are in CONTRIBUTING.md.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    name: Rules for pull requests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request merged into its base, and that base.
+          fetch-depth: 2
+      - run: scripts/check-pull-request.sh HEAD^1
+        env:
+          # Anyone can write these, so they never become part of a command.
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
