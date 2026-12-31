@@ -178,7 +178,10 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `backup.time` | `04:00` | Time of day from which the hours are counted, in the time zone of the controller |
 | `backup.keep` | `7` | Backups of each server to keep, besides those made by hand |
 | `backup.exclude` | `cache/**`, `libraries/**`, `versions/**`, `logs/**` | Files that are left out of backups, as patterns from the directory of the server |
-| `maintenance` | `false` | Only players with `aether.maintenance.bypass` may join |
+| `maintenance` | `false` | Only players with `aether.maintenance.bypass` may join. `aether group maintenance` and `aether proxy group maintenance` switch it |
+| `kick-at-maintenance` | `true` | When maintenance begins, players of a server group are moved to its fallback groups, and those of a proxy group are disconnected. `false`: they can stay |
+| `messages` | `{}` | Texts for players, see [VELOCITY.md](VELOCITY.md#messages) |
+| `proxy.tablist`, `proxy.motd`, `proxy.maintenance-motd` | empty | Only for proxy groups: [tab list](VELOCITY.md#tab-list) and [server list](VELOCITY.md#server-list) |
 | `priority` | `0` | When there is not enough room, groups with higher values come first |
 | `ports.start`, `ports.end` | range of the root | |
 | `jvm-args` | `[]` | More options for Java, beginning with `-X` or `-D`. Options that run other programs are refused |

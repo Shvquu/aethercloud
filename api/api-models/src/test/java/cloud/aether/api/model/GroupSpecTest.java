@@ -55,6 +55,30 @@ class GroupSpecTest {
     }
 
     @Test
+    void proxyGroupsSetWhatPlayersSee() {
+        assertThat(problems("""
+            group:
+              name: Proxy
+              type: VELOCITY
+              kick-at-maintenance: false
+              messages: {maintenance: "<red>Back at eight", server-maintenance: "<server> is closed"}
+              proxy:
+                tablist:
+                  interval-seconds: 3
+                  pages: [{header: "<aqua>Network", footer: "<online> players"}, {header: "Second page"}]
+                motd: [{first-line: "Hello", second-line: "World", hover: ["One", "Two"]}]
+                maintenance-motd: [{first-line: "Maintenance", version: "<red>Closed"}]
+            """)).isEmpty();
+        assertThat(problems("group: {name: P, type: VELOCITY, messages: {hello: x}, proxy: {tablist: {interval-seconds: 0}, motd: [{first-line: '§cRed'}]}}")).hasSize(3);
+        assertThat(problems("group: {name: A, minecraft-version: '26.3', messages: {maintenance: x, moved: x, kicked: x}}")).isEmpty();
+        assertThat(problems("group: {name: A, minecraft-version: '26.3', messages: {no-server: x}, proxy: {}}")).hasSize(2);
+        var old = Json.read("{\"name\":\"Proxy\",\"type\":\"VELOCITY\"}", GroupSpec.class);
+        assertThat(old.kickAtMaintenance()).isTrue();
+        assertThat(old.proxy()).isEqualTo(ProxySpec.defaults());
+        assertThat(Json.read("{\"name\":\"A\",\"minecraftVersion\":\"26.3\"}", GroupSpec.class).proxy()).isNull();
+    }
+
+    @Test
     void survivesAJsonRoundTrip() {
         var spec = Json.read("{\"name\":\"Proxy\",\"type\":\"VELOCITY\",\"minServers\":1}", GroupSpec.class);
         assertThat(spec.kind()).isEqualTo(InstanceKind.PROXY);

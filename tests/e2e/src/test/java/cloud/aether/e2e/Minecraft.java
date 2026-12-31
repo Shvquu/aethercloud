@@ -287,6 +287,7 @@ final class Minecraft {
         private volatile int port;
         private volatile String reason;
         private volatile boolean playing;
+        private volatile String tablist = "";
 
         /** @param host what the player typed as address */
         Client(String name, String host, int port) throws IOException {
@@ -415,10 +416,16 @@ final class Minecraft {
                         configure();
                     }
                     case 0x6C -> chat.add(new String(packet.readAllBytes(), StandardCharsets.UTF_8));
+                    case 0x6D -> tablist = new String(packet.readAllBytes(), StandardCharsets.UTF_8);
                     case 0x73 -> transfer(packet);
                     default -> { }
                 }
             }
+        }
+
+        /** Header and footer of the list of players, with some bytes of their encoding. */
+        String tablist() {
+            return tablist;
         }
 
         /** Name of the server the player is on in lower case, or null. */
