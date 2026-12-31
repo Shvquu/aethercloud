@@ -50,7 +50,7 @@ if [ -z "${OFFLINE:-}" ]; then
     address=$(on 'aether tunnel status' | grep -o 'https://.*')
     echo "$address"
     # A resolver may remember for a while that the new name did not exist.
-    until_true 180 "curl -fsS --max-time 10 $address/api/v1/health"
+    until_true 180 "curl -fsS --max-time 10 $address/api/v1/system/health"
     [[ $(curl -fsS "$address/") == *"<html"* ]]
     # Through the address, as from another computer.
     on "aether login --url $address -u admin < /var/lib/aether-controller/initial-admin-password"
@@ -103,8 +103,8 @@ on '/root/controller/upgrade.sh --no-backup'
 [ "$(on 'grep -c "^AETHER_CONTROLLER_SECURITY__TRUSTED_PROXIES=\[127.0.0.1\]$" /etc/aether/controller.env')" = 1 ]
 on 'aether tunnel stop'
 on '! pgrep cloudflared && ! systemctl is-enabled aether-tunnel'
-on 'curl -fsS http://127.0.0.1:7400/api/v1/health'
-if [ -z "${OFFLINE:-}" ] && curl -fsS --max-time 10 "$address/api/v1/health"; then
+on 'curl -fsS http://127.0.0.1:7400/api/v1/system/health'
+if [ -z "${OFFLINE:-}" ] && curl -fsS --max-time 10 "$address/api/v1/system/health"; then
     echo "The random address still works" >&2
     exit 1
 fi

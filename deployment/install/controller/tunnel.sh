@@ -66,7 +66,7 @@ trust_tunnel() {
     sed -i "/^$variable=/d" "$AETHER_ETC/controller.env"
     printf '# The Cloudflare Tunnel on this machine.\n%s=[%s]\n' "$variable" "$host" >> "$AETHER_ETC/controller.env"
     systemctl restart aether-controller
-    wait_for 90 curl -fsSk --max-time 5 "$origin/api/v1/health" || fail "The controller does not start. See: journalctl -u aether-controller -n 50"
+    wait_for 90 curl -fsSk --max-time 5 "$origin/api/v1/system/health" || fail "The controller does not start. See: journalctl -u aether-controller -n 50"
 }
 
 install_cloudflared() {
@@ -139,7 +139,7 @@ start() {
     port=$(setting http port)
     origin=http${certificate:+s}://$host:${port:-7400}
     command -v curl > /dev/null || apt_install ca-certificates curl
-    curl -fsSk --max-time 10 "$origin/api/v1/health" > /dev/null || fail "The controller does not answer at $origin. See: systemctl status aether-controller"
+    curl -fsSk --max-time 10 "$origin/api/v1/system/health" > /dev/null || fail "The controller does not answer at $origin. See: systemctl status aether-controller"
 
     # Before anything else that could read standard input.
     [ $mode != token ] || read_token
