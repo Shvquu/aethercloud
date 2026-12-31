@@ -191,6 +191,7 @@ runs inside the controller with all its rights, so install only what you trust.
 
 1. Move the entries under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) to the new version.
 2. Push a tag such as `v1.0.0`.
+3. Raise the version in `gradle.properties` to the next one with `-SNAPSHOT`, so that builds of `main` count as newer than the release.
 
 The workflow *Release* then builds and tests everything, installs the result on a fresh machine, and publishes the archives, container images for amd64 and arm64, and the libraries.
 `aether-1.0.0.zip` on the page of the release has everything in one file: the directories `controller`, `node` and `cli`, built from the commit of the tag.

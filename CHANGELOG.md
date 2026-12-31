@@ -4,6 +4,10 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.0 (31 December 2026)
+
 The first version.
 
 - **Controller** with REST API, WebSocket events, roles and tokens, audit log, metrics, alerts, diagnostics and Prometheus output. Several controllers can run for failover.
