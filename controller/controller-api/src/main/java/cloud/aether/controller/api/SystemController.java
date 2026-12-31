@@ -42,12 +42,12 @@ class SystemController {
         this.metrics = metrics;
     }
 
-    /** For load balancers and service managers: 200 from the leader, 503 from a standby or without the database. */
+    /** For load balancers and service managers: 200 from the leader, 503 from a standby, while starting, or without the database. */
     @GetMapping("/health")
     @Access(value = Access.Level.ANYONE, standby = true)
     ResponseEntity<Health> health() {
         boolean healthy = database.isHealthy();
-        return ResponseEntity.status(healthy && leadership.isLeading() ? 200 : 503).body(new Health(healthy ? "UP" : "DOWN", leadership.isLeading()));
+        return ResponseEntity.status(healthy && leadership.isLeading() ? 200 : 503).body(new Health(!healthy ? "DOWN" : leadership.isStarted() ? "UP" : "STARTING", leadership.isLeading()));
     }
 
     @GetMapping("/status")

@@ -17,7 +17,10 @@ work=$(mktemp -d /var/tmp/aether-restore.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 tar -xzf "$file" -C "$work"
 [ -s "$work/database.dump" ] && [ -s "$work/data/master.key" ] || fail "$file is not a complete backup"
+pg_restore --no-owner --schema=public --file="$work/database.sql" "$work/database.dump" || fail "The database in $file cannot be read"
 
+running=no
+! systemctl is-active --quiet aether-controller || running=yes
 say "Stopping the controller"
 systemctl stop aether-controller
 # The connection of this machine stays; it may have another address and password than the one that was backed up.
@@ -27,8 +30,23 @@ secret=$(setting password | sed -n 's/^\${file:\(.*\)}$/\1/p')
 if [ -n "$secret" ]; then PGPASSWORD=$(cat "$secret"); else PGPASSWORD=$(setting password); fi
 export PGPASSWORD
 say "Restoring the database"
-psql --quiet --username="$(setting username)" --dbname="${url#jdbc:}" -v ON_ERROR_STOP=1 -c 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public'
-pg_restore --no-owner --exit-on-error --single-transaction --username="$(setting username)" --dbname="${url#jdbc:}" "$work/database.dump"
+# Removes the tables and not the schema, which belongs to the administrator of the database before PostgreSQL 15.
+cat > "$work/clean.sql" <<'SQL'
+SET client_min_messages = warning;
+DO $$
+DECLARE name text;
+BEGIN
+    FOR name IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+        EXECUTE format('DROP TABLE public.%I CASCADE', name);
+    END LOOP;
+END $$;
+SQL
+# All or nothing: if anything fails, the database is as it was.
+if ! psql --quiet --username="$(setting username)" --dbname="${url#jdbc:}" -v ON_ERROR_STOP=1 --single-transaction \
+    --file="$work/clean.sql" --file="$work/database.sql" > /dev/null; then
+    [ $running = no ] || systemctl start aether-controller
+    fail "The database was not restored. Nothing has been changed"
+fi
 
 say "Restoring keys, templates and modules"
 data=/var/lib/aether-controller

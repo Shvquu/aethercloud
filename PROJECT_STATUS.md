@@ -53,6 +53,7 @@ None at the moment.
 | Plugins against the APIs of Paper 1.21 to 1.21.11, 26.1.2, 26.2, 26.3, and Velocity 3.4 and 4.4 | pass |
 | Player connections through real Velocity 3.4 and 4.4 | pass |
 | Dashboard in Chrome with accessibility checks | pass |
+| Installing, upgrading, backup and restore on Ubuntu 22.04 and 24.04, Debian 12 and 13; container images | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |
 | Load: 50 roots, 1,500 servers, 15,000 players, simulated | [results](documentation/CONTROLLER.md#size) |
 | **Not tested yet** | Real Paper servers (the workflow *Real Paper servers* is ready, but the person who starts it has to accept the Minecraft EULA); the real Cloudflare API, only an imitation of it |

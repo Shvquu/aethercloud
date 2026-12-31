@@ -228,7 +228,7 @@ curl -H "Authorization: Bearer $AETHER_TOKEN" -H "Content-Type: application/zip"
 
 | Endpoint | Does | Permission |
 |---|---|---|
-| `GET /system/health` | 200 from the leading controller, 503 from a standby or without the database | anyone |
+| `GET /system/health` | 200 from the leading controller, 503 from a standby, while starting (`STARTING`) or without the database (`DOWN`) | anyone |
 | `GET /system/status` | Leader, version, components, open alerts | signed in |
 | `GET /system/statistics` | Totals of servers, players, processor, memory, disk and network | `system.read` |
 | `GET /system/version` | Versions of controller, protocol and supported Minecraft releases | signed in |

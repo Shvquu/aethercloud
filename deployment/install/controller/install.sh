@@ -57,8 +57,10 @@ else
     say "Setting up PostgreSQL"
     apt_install postgresql
     systemctl enable --quiet --now postgresql
-    wait_for 60 runuser -u postgres -- pg_isready || fail "PostgreSQL does not start. See: journalctl -u postgresql"
-    port=$(runuser -u postgres -- psql -tAc 'SHOW port')
+    # From a directory that the account postgres may read, otherwise its programs complain.
+    postgres() { (cd / && runuser -u postgres -- "$@"); }
+    wait_for 60 postgres pg_isready || fail "PostgreSQL does not start. See: journalctl -u postgresql"
+    port=$(postgres psql -tAc 'SHOW port')
     url=jdbc:postgresql://127.0.0.1:$port/aether
     user=aether
     # An earlier attempt may have got this far, so keep what is there.
@@ -70,7 +72,7 @@ else
         echo "SELECT 'CREATE ROLE aether LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'aether') \\gexec"
         echo "ALTER ROLE aether LOGIN PASSWORD '$(cat "$secret")';"
         echo "SELECT 'CREATE DATABASE aether OWNER aether ENCODING ''UTF8'' TEMPLATE template0' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aether') \\gexec"
-    } | runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q
+    } | postgres psql -v ON_ERROR_STOP=1 -q
 fi
 
 redis_setting=""

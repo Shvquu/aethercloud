@@ -98,6 +98,15 @@ on 'cd /root/controller && ./restore.sh "$(ls -t /var/backups/aether/* | head -1
 until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
 on '! aether token list | grep after-backup'
 
+step "Restoring a damaged backup"
+on 'mkdir /root/damaged && tar -xzf "$(ls -t /var/backups/aether/* | head -1)" -C /root/damaged'
+on 'runuser -u postgres -- psql -q -c "CREATE DATABASE damaged"'
+on 'runuser -u postgres -- psql -q -d damaged -c "CREATE SCHEMA other; CREATE TYPE other.kind AS ENUM (); CREATE TABLE roots (kind other.kind)"'
+on 'runuser -u postgres -- pg_dump --format=custom damaged > /root/damaged/database.dump && tar -czf /root/damaged.tar.gz -C /root/damaged .'
+on '! /root/controller/restore.sh /root/damaged.tar.gz --yes'
+until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
+echo "The data is still there."
+
 step "Stopping the machine properly"
 docker stop -t 100 "$name" > /dev/null
 echo "Passed on $image."

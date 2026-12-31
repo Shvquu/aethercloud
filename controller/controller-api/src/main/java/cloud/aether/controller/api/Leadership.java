@@ -33,6 +33,7 @@ class Leadership implements SmartLifecycle {
     private final Instant startedAt = Instant.now();
     private volatile boolean running;
     private volatile boolean leading;
+    private volatile boolean started;
     private volatile RedisEventRelay redis;
     private Thread thread;
 
@@ -57,6 +58,7 @@ class Leadership implements SmartLifecycle {
         } else {
             LOG.info("Another controller leads; {} is on standby", id.name());
         }
+        started = true;
         thread = Thread.ofPlatform().name("aether-leadership").daemon().start(this::run);
     }
 
@@ -109,6 +111,11 @@ class Leadership implements SmartLifecycle {
         }
         leading = true;
         modules.start();
+    }
+
+    /** Whether the first attempt to lead is over, so that being on standby is a result and not just the beginning. */
+    boolean isStarted() {
+        return started;
     }
 
     boolean isLeading() {
