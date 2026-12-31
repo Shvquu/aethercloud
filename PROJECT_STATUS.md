@@ -62,7 +62,6 @@ None at the moment.
 
 ## Next development tasks
 
-1. Choose *GitHub Actions* under *Settings > Pages* and run the workflow *Libraries*, which puts the Maven repository online.
-2. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
-3. Publish `v0.1.0` by pushing the tag, see [DEVELOPMENT.md](documentation/DEVELOPMENT.md#releases).
-4. After that: backups of persistent servers, separation of servers on one root, a type for Folia.
+1. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
+2. Publish `v0.1.0` by pushing the tag, see [DEVELOPMENT.md](documentation/DEVELOPMENT.md#releases).
+3. After that: backups of persistent servers, separation of servers on one root, a type for Folia.
