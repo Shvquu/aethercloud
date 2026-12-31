@@ -84,9 +84,19 @@ class ClusterTest {
         var lobby = cluster.awaitRunning("Lobby", 1).getFirst();
         var seen = new CopyOnWriteArrayList<String>();
         try (var watch = cluster.core.consoles().watch(lobby, seen::addAll)) {
-            Thread.sleep(500);
+            watch.started().join();
             cluster.core.instances().command(lobby, "hello").join();
             cluster.await(() -> seen.contains("unknown command hello"));
+        }
+        // Output is complete from the first moment, also for whoever closes a console and opens it again at once.
+        for (int i = 0; i < 12; i++) {
+            var answer = "unknown command again-" + i;
+            try (var watch = cluster.core.consoles().watch(lobby, seen::addAll)) {
+                watch.started().join();
+                cluster.core.instances().command(lobby, "again-" + i).join();
+                cluster.await(() -> seen.contains(answer));
+            }
+            Thread.sleep(i * 25);
         }
         cluster.core.instances().command(lobby, "crash");
         cluster.await(() -> cluster.members("Lobby").getFirst().crashes() == 1);

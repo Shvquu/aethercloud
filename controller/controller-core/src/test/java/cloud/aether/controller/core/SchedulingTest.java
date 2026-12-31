@@ -59,6 +59,19 @@ class SchedulingTest {
     }
 
     @Test
+    void keepsProxiesApartEvenOnBusyRoots() {
+        var free = root("free", 65_536, "eu", 0, RootState.ENABLED, RootLimits.defaults());
+        var used = root("used", 65_536, "eu", 10, RootState.ENABLED, RootLimits.defaults());
+        // The root without a proxy is busy for a moment, the other one is idle and preferred by the administrator.
+        var candidates = List.of(candidate(used, 1, 0), candidate(free, 0, 100));
+        assertThat(scheduler.place(group("\"type\":\"VELOCITY\""), NEEDS, candidates, null).root()).isEqualTo(free);
+        assertThat(scheduler.place(group("\"type\":\"VELOCITY\",\"placement\":{\"spread\":false}"), NEEDS, candidates, null).root()).isEqualTo(used);
+        assertThat(scheduler.place(group(""), NEEDS, candidates, null).root()).isEqualTo(used);
+        // One root is still better than no proxy.
+        assertThat(scheduler.place(group("\"type\":\"VELOCITY\""), NEEDS, List.of(candidate(used, 1, 0)), null).root()).isEqualTo(used);
+    }
+
+    @Test
     void neverOvercommitsMemoryUnlessConfigured() {
         // 9216 MiB - 1024 reserved = 8192 MiB: exactly two instances.
         var small = root("a", 9216, "eu", 0, RootState.ENABLED, RootLimits.defaults());

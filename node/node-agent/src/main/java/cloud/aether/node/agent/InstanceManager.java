@@ -72,6 +72,10 @@ final class InstanceManager {
         volatile ServerProcess process;
         volatile boolean stopRequested;
         volatile boolean watched;
+        /** Guards {@code following} together with the position in the console. */
+        final ReentrantLock reading = new ReentrantLock();
+        /** Whether the console is read without gaps, for a viewer or until the server is ready. */
+        boolean following;
         volatile boolean maintenance;
         volatile Map<String, String> attributes = Map.of();
         volatile LinkMessages.Status status;
@@ -85,6 +89,8 @@ final class InstanceManager {
             this.console = console;
             this.state = state;
             this.maintenance = spec.maintenance();
+            // A start is read from its first line. Of a server that already runs, only what a viewer asks for.
+            this.following = state != InstanceState.RUNNING;
         }
     }
 
@@ -289,28 +295,18 @@ final class InstanceManager {
     /** Watches the console for readiness and viewers, and enforces the startup timeout. */
     private void follow(Managed managed, Duration startupTimeout) {
         long deadline = System.nanoTime() + startupTimeout.toNanos();
-        boolean following = managed.state == InstanceState.STARTING;
         for (int round = 0; managed.process.isAlive(); round++) {
             boolean starting = managed.state == InstanceState.STARTING;
-            if (starting || managed.watched) {
-                if (!following) {
-                    managed.console.skipToEnd();
-                    following = true;
-                }
-                var lines = managed.console.readNew();
-                if (managed.watched) {
-                    emit(managed, lines);
-                }
-                if (starting && (lines.stream().anyMatch(l -> READY.matcher(l).find()) || managed.spec.software() == SoftwareType.CUSTOM && answers(managed.spec.port()))) {
+            var lines = output(managed, starting);
+            if (starting) {
+                if (lines.stream().anyMatch(l -> READY.matcher(l).find()) || managed.spec.software() == SoftwareType.CUSTOM && answers(managed.spec.port())) {
                     ready(managed.spec.instanceId());
-                } else if (starting && System.nanoTime() > deadline) {
+                } else if (System.nanoTime() > deadline) {
                     LOG.warn("{} did not become ready within {}s", managed.spec.name(), startupTimeout.toSeconds());
                     managed.failure = "The server was not ready within " + startupTimeout.toSeconds() + " seconds";
                     managed.process.kill();
                     return;
                 }
-            } else {
-                following = false;
             }
             if (round % 240 == 239) {
                 managed.console.rotateIfNeeded();
@@ -321,6 +317,25 @@ final class InstanceManager {
                 Thread.currentThread().interrupt();
                 return;
             }
+        }
+    }
+
+    /** Reads what is new for viewers and for a start that is still going on. */
+    private List<String> output(Managed managed, boolean starting) {
+        managed.reading.lock();
+        try {
+            if (!starting && !managed.watched) {
+                managed.following = false;
+                return List.of();
+            }
+            managed.following = true;
+            var lines = managed.console.readNew();
+            if (managed.watched) {
+                emit(managed, lines);
+            }
+            return lines;
+        } finally {
+            managed.reading.unlock();
         }
     }
 
@@ -582,7 +597,17 @@ final class InstanceManager {
     void watch(String instanceId, boolean enabled) {
         var managed = instances.get(instanceId);
         if (managed != null) {
-            managed.watched = enabled;
+            managed.reading.lock();
+            try {
+                // Everything from this moment on belongs to the viewer; the log has what was before.
+                if (enabled && !managed.following) {
+                    managed.console.skipToEnd();
+                    managed.following = true;
+                }
+                managed.watched = enabled;
+            } finally {
+                managed.reading.unlock();
+            }
         }
     }
 

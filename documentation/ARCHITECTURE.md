@@ -86,7 +86,8 @@ stateDiagram-v2
 ```
 
 **The scheduler** first removes roots that cannot take the instance (state, placement rules, memory, processor, disk, number of instances) and then scores the
-others by free memory, load, priority, spread within the group, and preferences of modules. If none is left, the instance waits, and says why for every root.
+others by free memory, load, priority, spread within the group, and preferences of modules. For proxies the spread
+comes first, so that one failed root does not take all of them. If none is left, the instance waits, and says why for every root.
 The scheduler has no side effects, so the same situation always has the same result.
 
 **Scaling** compares players of a group with its places. It adds one instance when the threshold is passed, removes an empty one below the lower threshold, and
