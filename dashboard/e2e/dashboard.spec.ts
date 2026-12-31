@@ -251,8 +251,10 @@ test("gives people only what their role allows", async ({ page, browser }) => {
   await page.getByRole("button", { name: `Delete ${name}` }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText(`${name} was deleted`)).toBeVisible();
-  await other.getByRole("tab", { name: "Crashes" }).click();
-  await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible();
+  // The next request shows it. The page may have made one by itself before the click.
+  const signIn = other.getByRole("button", { name: "Sign in" });
+  await other.getByRole("tab", { name: "Crashes" }).or(signIn).click();
+  await expect(signIn).toBeVisible();
 });
 
 test("creates an API token that works until it is revoked", async ({ page, playwright, baseURL }) => {

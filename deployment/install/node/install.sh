@@ -49,16 +49,7 @@ fi
 say "Installing the AETHER node agent $(cat "$bundle/VERSION")"
 activate_release node "$bundle"
 ln -sfn node/plugins "$AETHER_HOME/plugins"
-# Runs the command line of the agent as its own user, so that it can read what the command writes.
-cat > /usr/local/bin/aether-node <<'WRAPPER'
-#!/bin/sh
-umask 077
-set -a
-[ ! -r /etc/aether/node.env ] || . /etc/aether/node.env
-[ "$(id -u)" != 0 ] || exec runuser -u aether-node -- /opt/aether/node/bin/aether-node "$@"
-exec /opt/aether/node/bin/aether-node "$@"
-WRAPPER
-chmod 0755 /usr/local/bin/aether-node
+install_node_command
 install -m 0644 "$bundle/systemd/aether-node.service" /etc/systemd/system/aether-node.service
 systemctl daemon-reload
 

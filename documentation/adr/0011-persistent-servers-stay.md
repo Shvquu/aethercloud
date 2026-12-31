@@ -12,7 +12,7 @@ A group is one or the other. Persistent servers keep their directory, stay on th
 
 ## Consequences
 
-A failure can never turn into an empty world. In exchange, a persistent server is as available as its machine. Its files need backups, see [record 16](0016-backups-on-the-node.md).
+A failure can never turn into an empty world. In exchange, a persistent server is as available as its machine. Its files need backups, see [record 17](0017-backups-on-the-node.md).
 
 ## Alternatives
 

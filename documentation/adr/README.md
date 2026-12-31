@@ -19,4 +19,5 @@ others and take the next number.
 | [12](0012-libraries-on-github-pages.md) | The libraries are in a Maven repository on GitHub Pages |
 | [13](0013-installation-with-one-command.md) | One command downloads a release and runs its installers |
 | [14](0014-main-changes-through-pull-requests.md) | The main branch changes only through pull requests with green checks |
-| [16](0016-backups-on-the-node.md) | Nodes back up persistent servers themselves, as plain archives |
+| [15](0015-updates-on-each-machine.md) | An update is a command on each machine, not a button in the dashboard |
+| [17](0017-backups-on-the-node.md) | Nodes back up persistent servers themselves, as plain archives |

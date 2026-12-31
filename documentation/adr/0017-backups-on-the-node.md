@@ -1,4 +1,4 @@
-# 16. Nodes back up persistent servers themselves, as plain archives
+# 17. Nodes back up persistent servers themselves, as plain archives
 
 Status: accepted, December 2026
 

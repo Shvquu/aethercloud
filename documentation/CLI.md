@@ -8,6 +8,9 @@ the controller, and it can do only what the signed-in account may do.
 The controller installer sets it up on the controller's machine. For another machine, take `aether-cli-<version>` from the releases page,
 unpack it and put its `bin` directory on the `PATH`. It needs Java 21 or newer. Windows uses `aether.bat` from the zip archive.
 
+On the controller's machine, `sudo aether update` [upgrades](INSTALLATION.md#upgrades) the whole installation, including the command line. A command line of its own is
+replaced by unpacking the new archive.
+
 ## Sign in
 
 ```sh
@@ -95,6 +98,7 @@ These options work with each command:
 | `aether monitor` | Follow the state of the cloud<br>`--interval INTERVAL` Seconds between updates (default: 2)<br>`--once` Print once and end |
 | `aether settings` | Show or change the settings of the cloud<br>`--name NAME` Name of the network<br>`--accept-eula` Accept the Minecraft EULA (https://aka.ms/MinecraftEULA), which servers need to start<br>`--stats-interval SECONDS` Time between usage reports |
 | `aether status` | Show the state of the cloud |
+| `aether update` | Download the newest release and upgrade this machine to it. Needs root, for example with sudo<br>`--check` Only show whether there is a newer release<br>`--to VERSION` Install this release instead of the newest one<br>`--no-backup` Do not save a backup of the controller first |
 | `aether version` | Show the versions of client and controller |
 
 ### aether backup

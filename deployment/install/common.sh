@@ -102,6 +102,24 @@ remove_old_releases() {
         done
 }
 
+# Writes the command aether-node. It runs as the agent's own user, so that the agent can read what the command writes. Only an update needs root.
+install_node_command() {
+    cat > /usr/local/bin/.aether-node.new <<'WRAPPER'
+#!/bin/sh
+if [ "${1:-}" = update ]; then
+    shift
+    exec /opt/aether/node/update.sh "$@"
+fi
+umask 077
+set -a
+[ ! -r /etc/aether/node.env ] || . /etc/aether/node.env
+[ "$(id -u)" != 0 ] || exec runuser -u aether-node -- /opt/aether/node/bin/aether-node "$@"
+exec /opt/aether/node/bin/aether-node "$@"
+WRAPPER
+    chmod 0755 /usr/local/bin/.aether-node.new
+    mv -f /usr/local/bin/.aether-node.new /usr/local/bin/aether-node
+}
+
 # Waits until a command succeeds: wait_for <seconds> <command...>
 wait_for() {
     local end=$((SECONDS + $1))
