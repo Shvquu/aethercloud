@@ -5,12 +5,9 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 ## Unreleased
 
 - **One command** installs everything on Debian or Ubuntu: `curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash`. It works with release 1.0.0, too.
-<<<<<<< HEAD
 - **Backups of persistent servers**: by hand or on a schedule, while players are on the server, in the dashboard, with `aether backup`, the REST API and the SDK. A backup is checked before it is restored, the files it replaces are
   backed up first, and it stays when its server is deleted. Archives can lie on another disk or a network share, see [NODE.md](documentation/NODE.md#backups-of-persistent-servers). Upgrade the nodes, too.
-=======
 - **Updates with one command**: `sudo aether update` on the controller and `sudo aether-node update` on root servers download the newest release, check it and install it. Release 1.0.0 needs `upgrade.sh` of the new release once more.
->>>>>>> origin/main
 
 ## 1.0.0 (31 December 2026)
 
