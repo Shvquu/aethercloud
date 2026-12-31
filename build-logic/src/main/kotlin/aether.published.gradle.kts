@@ -10,6 +10,10 @@ java {
     withJavadocJar()
 }
 
+tasks.withType<Jar>().configureEach {
+    metaInf { from(rootProject.layout.projectDirectory.file("LICENSE")) }
+}
+
 tasks.withType<Javadoc>().configureEach {
     (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
 }
@@ -34,6 +38,12 @@ publishing {
             name.set("AETHER " + project.name)
             description.set(provider { project.description })
             url.set("https://github.com/Shvquu/aethercloud")
+            licenses {
+                license {
+                    name.set("MIT")
+                    url.set("https://github.com/Shvquu/aethercloud/blob/main/LICENSE")
+                }
+            }
             scm {
                 url.set("https://github.com/Shvquu/aethercloud")
                 connection.set("scm:git:https://github.com/Shvquu/aethercloud.git")
