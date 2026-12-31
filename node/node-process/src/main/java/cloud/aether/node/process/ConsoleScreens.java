@@ -106,12 +106,28 @@ public final class ConsoleScreens {
             Files.writeString(settings, SETTINGS);
             var output = run(List.of("screen", "-U", "-c", settings.toString(), "-dmS", name, "-t", name, "bash", "-c", SCRIPT, "aether-console",
                 console.toAbsolutePath().toString(), input.toAbsolutePath().toString(), Long.toString(server.pid())));
-            if (!output.isEmpty()) {
-                LOG.warn("Screen for the console of {}: {}", name, output);
+            if (!appears(name) && server.isAlive()) {
+                LOG.warn("There is no screen session for the console of {}: {}", name, output.isEmpty() ? "screen gave no reason" : output);
             }
         } catch (IOException | UnsupportedOperationException e) {
             LOG.warn("Cannot open a screen session for the console of {}: {}", name, e.toString());
         }
+    }
+
+    /** The command returns before the session exists. */
+    private boolean appears(String name) throws IOException {
+        for (int i = 0; i < 100; i++) {
+            if (sessions().stream().anyMatch(s -> s.name().equals(name))) {
+                return true;
+            }
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return false;
     }
 
     /** Shows a session in the terminal of this process until the user leaves it or it ends. Several people can do that at the same time. */

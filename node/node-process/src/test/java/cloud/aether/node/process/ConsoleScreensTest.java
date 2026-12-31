@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,10 +52,11 @@ class ConsoleScreensTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        for (int i = 0; i < 1000 && !condition.call(); i++) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        while (!condition.call()) {
+            assertThat(System.nanoTime()).as("not reached within 20 seconds").isLessThan(deadline);
             Thread.sleep(20);
         }
-        assertThat(condition.call()).isTrue();
     }
 
     private void screen(String... arguments) throws Exception {
@@ -67,6 +69,7 @@ class ConsoleScreensTest {
 
     private boolean shows(String name, String text) throws Exception {
         var copy = directory.resolve("copy");
+        Files.deleteIfExists(copy);
         screen("-S", screens.find(name).orElseThrow().id(), "-X", "hardcopy", copy.toString());
         await(() -> Files.exists(copy));
         return Files.readString(copy).contains(text);
@@ -119,7 +122,7 @@ class ConsoleScreensTest {
 
     @Test
     void replacesUnknownTerminals() {
-        assertThat(ConsoleScreens.terminal("xterm-new")).isEqualTo("xterm-256color");
+        assertThat(ConsoleScreens.terminal("xterm-unknown")).isEqualTo("xterm-256color");
         assertThat(ConsoleScreens.terminal("../../etc")).isEqualTo("xterm-256color");
         assertThat(ConsoleScreens.terminal(null)).isEqualTo("xterm-256color");
         assertThat(ConsoleScreens.terminal("xterm")).isEqualTo("xterm");
