@@ -16,6 +16,9 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
   the player list, several texts for the server list and others during maintenance, and own messages, also for each server group, see [VELOCITY.md](documentation/VELOCITY.md#maintenance).
   **Changed**: when maintenance of a group begins, players without `aether.maintenance.bypass` have to leave: those on servers go to the fallback groups, those on proxies are disconnected.
   `kick-at-maintenance: false` lets them stay as before. Upgrade the nodes, too.
+- **PlayerAPI, ServerAPI and GroupAPI** for plugins on Paper and Velocity and for modules: control players, servers and groups of the whole network, with every setting, see
+  [BRIDGE.md](documentation/BRIDGE.md#playerapi-serverapi-and-groupapi). `plugin-permissions` of a group says what its plugins may do; by default they can only read. The API of 1.0.0 stays as it is.
+- **Messages to players** in the chat, above the hotbar and as title, sending players to the best server of a group, and changing single settings of a group with `PATCH`, in the REST API and the SDK. Upgrade the nodes, too.
 
 ## 1.0.0 (31 December 2026)
 

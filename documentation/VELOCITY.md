@@ -257,3 +257,6 @@ aether.registerStrategy("party", (candidates, request) -> candidates.stream()
 ```
 
 The strategy must be registered on every proxy. A group whose strategy a proxy does not know uses `lowest-players` there.
+
+`getPlayerAPI()`, `getServerAPI()` and `getGroupAPI()` control the whole network, see [BRIDGE.md](BRIDGE.md#playerapi-serverapi-and-groupapi). What plugins on the
+proxies may do is `plugin-permissions` of the proxy group.

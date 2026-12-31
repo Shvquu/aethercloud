@@ -1,5 +1,9 @@
 package cloud.aether.bridge.paper;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.bridge.api.AetherAPI;
 import cloud.aether.bridge.api.AetherProvider;
 import cloud.aether.bridge.api.CloudManager;
@@ -12,6 +16,7 @@ import cloud.aether.bridge.api.event.MetadataChangedEvent;
 import cloud.aether.bridge.api.event.ServerStoppingEvent;
 import cloud.aether.link.LinkClient;
 import cloud.aether.link.PlayerChannel;
+import cloud.aether.protocol.CloudCalls;
 import cloud.aether.protocol.message.Backends;
 import cloud.aether.protocol.message.LinkMessages;
 import cloud.aether.protocol.message.NodeMessages;
@@ -60,6 +65,7 @@ public final class AetherBridgePlugin extends JavaPlugin implements Listener, Li
     private BridgePlayers players;
     private BridgeCloud cloud;
     private BridgeServices services;
+    private CloudCalls calls;
     private volatile Tick tick;
     /** Players that may join during maintenance; collected on the main thread because logins are checked on others. */
     private volatile Set<UUID> privileged = Set.of();
@@ -79,6 +85,7 @@ public final class AetherBridgePlugin extends JavaPlugin implements Listener, Li
         players = new BridgePlayers(this, link, servers);
         cloud = new BridgeCloud(log, subscriptions, link);
         services = new BridgeServices(subscriptions);
+        calls = new CloudCalls(link::call);
         observe();
         Bukkit.getMessenger().registerOutgoingPluginChannel(this, PlayerChannel.ID);
         Bukkit.getPluginManager().registerEvents(players, this);
@@ -232,6 +239,16 @@ public final class AetherBridgePlugin extends JavaPlugin implements Listener, Li
         return done;
     }
 
+    @Override
+    public void show(List<UUID> receivers, PlayerMessage message) {
+        for (var uuid : receivers) {
+            var player = players.get(uuid);
+            if (player != null) {
+                Messages.show(player, message);
+            }
+        }
+    }
+
     // ---- /aether -------------------------------------------------------------------------------------------------
 
     @Override
@@ -273,5 +290,20 @@ public final class AetherBridgePlugin extends JavaPlugin implements Listener, Li
     @Override
     public ServiceManager getServiceManager() {
         return services;
+    }
+
+    @Override
+    public PlayerAPI getPlayerAPI() {
+        return calls.players();
+    }
+
+    @Override
+    public ServerAPI getServerAPI() {
+        return calls.servers();
+    }
+
+    @Override
+    public GroupAPI getGroupAPI() {
+        return calls.groups();
     }
 }

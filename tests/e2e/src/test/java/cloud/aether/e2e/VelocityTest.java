@@ -3,6 +3,7 @@ package cloud.aether.e2e;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.api.model.TemplateRequest;
 import cloud.aether.api.model.UpdateInstanceRequest;
 import cloud.aether.common.util.Json;
@@ -138,6 +139,18 @@ class VelocityTest {
         tracked("Alex", first.name(), alex);
         cluster.core.players().send(cluster.core.players().require("Alex"), "Game-1").join();
         onGroup(alex, "Game");
+
+        // The same to a group, whose server the proxy chooses, and a message.
+        cluster.core.players().sendToGroup(cluster.core.players().require("Alex"), "Lobby").join();
+        onGroup(alex, "Lobby");
+        tracked("Alex", first.name(), alex);
+        cluster.core.players().sendToGroup(cluster.core.players().require("Alex"), "Game").join();
+        onGroup(alex, "Game");
+        assertThat(cluster.core.players().show(cluster.core.players().online(), new PlayerMessage("<green>News for <b>all", "Above the hotbar",
+            new PlayerMessage.Title("Title", null, null, null, null))).join()).isEqualTo(3);
+        for (var client : List.of(alex, bea, cid)) {
+            cluster.await(() -> client.chat().stream().anyMatch(m -> m.contains("News for") && !m.contains("<green>")));
+        }
 
         // Its server stops: the player is brought back to a lobby.
         cluster.core.instances().stop(named("Game-1"), false);

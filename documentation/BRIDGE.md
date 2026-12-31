@@ -10,6 +10,7 @@ API of Minecraft 1.21 to 1.21.11 and 26.1 to 26.3.
 - [In the game](#in-the-game)
 - [Settings](#settings)
 - [API for plugins](#api-for-plugins)
+- [PlayerAPI, ServerAPI and GroupAPI](#playerapi-serverapi-and-groupapi)
 - [Events](#events)
 - [Messages between servers](#messages-between-servers)
 - [Tests](#tests)
@@ -61,7 +62,7 @@ String mode = aether.getServerManager().getMetadata().get("mode");       // a va
 aether.getPlayerManager().connectToGroup(player.getUniqueId(), "BedWars");
 ```
 
-Every method can be called from any thread and returns at once: information comes from a local copy that the node agent keeps current.
+Every method of the managers can be called from any thread and returns at once: information comes from a local copy that the node agent keeps current.
 
 | Manager | |
 | --- | --- |
@@ -72,6 +73,60 @@ Every method can be called from any thread and returns at once: information come
 | `ServiceManager` | Services that plugins on the same server offer each other |
 
 Subscriptions end by themselves when your plugin is disabled.
+
+## PlayerAPI, ServerAPI and GroupAPI
+
+These three reach the whole network and can change everything a group contains. They are the same on servers, on proxies and in
+[modules](DEVELOPMENT.md#modules):
+
+```java
+PlayerAPI players = aether.getPlayerAPI();
+players.sendToGroup("Alex", "BedWars");
+players.broadcastToGroup("Lobby", PlayerMessage.title("<gold>Event", "It begins now"));
+
+ServerAPI servers = aether.getServerAPI();
+servers.create("BedWars").thenAccept(server -> getLogger().info(server.name() + " is starting"));
+servers.setMaintenance("BedWars-3", true);
+
+GroupAPI groups = aether.getGroupAPI();
+groups.edit("BedWars", group -> group.instances(4, 20).autoScaling(75, 20).variable("mode", "duels")
+    .maintenance(false).message("kicked", "<red>Game over: <reason>"));
+groups.create(GroupBuilder.server("Event", "26.3").instances(1, 5).memory(1024, 3072).templates("Global", "Event").build());
+```
+
+| | Reads | Changes |
+| --- | --- | --- |
+| `PlayerAPI` | Who is online, on a server or in a group; past visits | Send to a server or group, kick, messages in the chat, above the hotbar and as title |
+| `ServerAPI` | Servers and proxies with state and usage, console, backups | Create, start, stop, restart, delete, maintenance, resources, console commands, backups |
+| `GroupAPI` | Server and proxy groups | Create, change and delete, with [every setting](CONFIGURATION.md#groups): size, scaling, templates, variables, routing, maintenance, messages, tab list, server list and more |
+
+The controller carries out each call, so every method returns a `CompletableFuture`. It completes on another thread: go back to the main thread
+before you touch the world or players, and never wait for it with `join()` on the main thread. Errors are an `AetherException` with one of the
+[codes of the API](API.md#errors), inside a `CompletionException`. While the controller is away, calls fail with `NODE_UNAVAILABLE`. For
+information that you need often, such as on a scoreboard, use `ServerManager` and `PlayerManager`, which answer at once.
+
+`edit` sends only what you change. Settings that somebody else changes at the same moment stay.
+
+### Permissions of plugins
+
+What plugins may do is a setting of the group their server belongs to, `plugin-permissions`. By default they can only read players and servers:
+
+```yaml
+name: Lobby
+plugin-permissions: [players.*, instances.*, groups.read]
+```
+
+| Permission | Allows |
+| --- | --- |
+| `players.read`, `players.write` | `PlayerAPI`: reading; everything else. `players.read` is a default |
+| `instances.read`, `instances.write` | `ServerAPI`: reading; creating, starting, stopping, deleting and changing. `instances.read` is a default |
+| `instances.console` | Console commands and output of all servers |
+| `instances.backups` | Making backups |
+| `groups.read` | Reading groups. Their variables can contain passwords |
+| `groups.write` | Changing groups. This decides what runs on the root servers |
+
+They apply at once, without a restart, to all plugins on all servers of the group. Without the permission, a call fails with `FORBIDDEN` and says which one is missing.
+`edit` needs both permissions for groups. Changes are in the [audit log](SECURITY.md#audit-log) with the name of the server. See also [SECURITY.md](SECURITY.md#servers-and-plugins).
 
 ## Events
 

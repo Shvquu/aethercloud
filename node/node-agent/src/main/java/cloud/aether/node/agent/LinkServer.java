@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -48,11 +49,18 @@ final class LinkServer implements AutoCloseable {
         void message(NodeMessages.CloudMessage message);
 
         Backends.Snapshot backends();
+
+        /** What a plugin asks of the controller. */
+        CompletableFuture<NodeMessages.CloudResult> call(NodeMessages.CloudCall call);
     }
+
+    /** Calls to the controller that one instance can have under way, so that a plugin cannot take the connection for itself. */
+    private static final int MAX_CALLS = 32;
 
     private static final class Session {
         final Connection connection;
         final CompletableFuture<Void> authenticated = new CompletableFuture<>();
+        final Semaphore calls = new Semaphore(MAX_CALLS);
         volatile String instanceId;
 
         Session(Connection connection) {
@@ -100,6 +108,7 @@ final class LinkServer implements AutoCloseable {
                 s.require();
                 return handler.backends();
             })
+            .onRequest(LinkMessages.CloudCall.class, this::call)
             .onEvent(LinkMessages.Ready.class, (s, m) -> handler.ready(s.require()))
             .onEvent(LinkMessages.Status.class, (s, m) -> handler.status(s.require(), m))
             .onEvent(NodeMessages.PlayerEvent.class, (s, m) -> handler.player(new NodeMessages.PlayerEvent(s.require(), m.action(), m.uuid(), m.name(),
@@ -129,6 +138,18 @@ final class LinkServer implements AutoCloseable {
                 }
             }
         });
+    }
+
+    private NodeMessages.CloudResult call(Session session, LinkMessages.CloudCall call) {
+        var instanceId = session.require();
+        if (!session.calls.tryAcquire()) {
+            throw new AetherException(ErrorCode.RATE_LIMITED, "Too many calls at the same time");
+        }
+        try {
+            return handler.call(new NodeMessages.CloudCall(instanceId, call.operation(), call.arguments())).join();
+        } finally {
+            session.calls.release();
+        }
     }
 
     private LinkMessages.Welcome hello(Session session, LinkMessages.Hello hello) {
