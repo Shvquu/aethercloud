@@ -4,6 +4,7 @@ import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.NetworkSettings;
+import cloud.aether.api.model.NodeStatus;
 import cloud.aether.api.model.RootLimits;
 import cloud.aether.api.model.RootRequest;
 import cloud.aether.api.model.TemplateRequest;
@@ -61,6 +62,7 @@ public final class Stack {
         aether.system().updateSettings(new NetworkSettings("Example Network", true, 2)).join();
         node(aether, directory, software, nodePort, "fra-1", "203.0.113.10", "eu-central", 50.1, 8.7, 0);
         node(aether, directory, software, nodePort, "ash-1", "203.0.113.20", "us-east", 39.0, -77.5, 1);
+        await(() -> online(aether, 2));
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             controller.close();
             cloudflare.close();
@@ -131,6 +133,11 @@ public final class Stack {
             zip.write("spawn:\n  world: world\n  y: 64\n".getBytes(StandardCharsets.UTF_8));
         }
         return target;
+    }
+
+    /** Whether that many nodes are connected. Groups that are created earlier share the roots that happen to be there. */
+    static boolean online(AetherClient aether, int count) {
+        return aether.roots().list().join().stream().filter(r -> r.status() == NodeStatus.ONLINE).count() == count;
     }
 
     private static boolean running(List<InstanceView> instances, int count) {
