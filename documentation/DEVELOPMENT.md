@@ -38,7 +38,7 @@ To try things, `./gradlew :tests:e2e:stack` starts a controller, two nodes and s
 | `tests/e2e` | Controller, agents and servers as real processes that speak the real protocols: placement, crashes, lost roots, restarts, players through real Velocity proxies, Cloudflare against a simulated API |
 | `./gradlew compatibilityCheck` | Compiles both plugins against every supported version of Paper and Velocity, and checks that the released jar links to each |
 | `dashboard/e2e` | The dashboard in a browser, including accessibility |
-| `tests/install/run.sh ubuntu:24.04` | Installs, upgrades, backs up, restores and restarts a fresh machine (a container with systemd) |
+| `tests/install/run.sh ubuntu:24.04` | Installs with the one command of `scripts/get.sh`, upgrades, backs up, restores and restarts a fresh machine (a container with systemd) |
 | `tests/install/docker.sh` | The same for the container images |
 | `tests/libraries/run.sh` | Publishes the libraries to a directory, and uses them from a project with Gradle and one with Maven |
 
@@ -189,8 +189,10 @@ runs inside the controller with all its rights, so install only what you trust.
 
 ## Releases
 
-1. Move the entries under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) to the new version.
-2. Push a tag such as `v1.0.0`.
+`main` changes only through [pull requests](../CONTRIBUTING.md), so steps 1 and 3 are one each.
+
+1. Move the entries under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) to the new version, and merge that.
+2. Push a tag such as `v1.0.0` on the merged commit.
 3. Raise the version in `gradle.properties` to the next one with `-SNAPSHOT`, so that builds of `main` count as newer than the release.
 
 The workflow *Release* then builds and tests everything, installs the result on a fresh machine, and publishes the archives, container images for amd64 and arm64, and the libraries.
@@ -199,6 +201,6 @@ Versions follow [Semantic Versioning](https://semver.org) for the REST API, the 
 A tag with a suffix, such as `v1.0.0-beta.1`, becomes a pre-release.
 
 The workflow *Libraries* then adds the libraries to the [Maven repository](LIBRARIES.md) on GitHub Pages, as it does with a snapshot after each change of `main`. The repository is the branch `maven`,
-which only this workflow writes. In a copy of the project, choose *GitHub Actions* once under *Settings > Pages*, and run the workflow by hand.
+which only this workflow writes. `scripts/get.sh` is published there as `install.sh`. In a copy of the project, choose *GitHub Actions* once under *Settings > Pages*, and run the workflow by hand.
 
 To build the same archives yourself: `./gradlew dist -Pversion=1.0.0`, then see `build/dist`.

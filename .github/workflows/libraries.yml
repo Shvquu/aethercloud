@@ -1,5 +1,6 @@
 name: Libraries
 # Publishes the libraries to a Maven repository that needs no account: https://shvquu.github.io/aethercloud
+# The installation with one command, scripts/get.sh, is there as install.sh.
 # Every tested commit on main becomes a snapshot, every release a version. Started by hand, it only puts the branch "maven" on GitHub Pages.
 # It runs after the other workflows and not in them because GitHub Pages accepts deployments from the main branch only, not from tags.
 on:
