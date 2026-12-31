@@ -189,8 +189,10 @@ runs inside the controller with all its rights, so install only what you trust.
 
 ## Releases
 
-1. Move the entries under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) to the new version.
-2. Push a tag such as `v1.0.0`.
+`main` changes only through [pull requests](../CONTRIBUTING.md), so steps 1 and 3 are one each.
+
+1. Move the entries under *Unreleased* in [CHANGELOG.md](../CHANGELOG.md) to the new version, and merge that.
+2. Push a tag such as `v1.0.0` on the merged commit.
 3. Raise the version in `gradle.properties` to the next one with `-SNAPSHOT`, so that builds of `main` count as newer than the release.
 
 The workflow *Release* then builds and tests everything, installs the result on a fresh machine, and publishes the archives, container images for amd64 and arm64, and the libraries.
