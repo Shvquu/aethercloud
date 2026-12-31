@@ -27,12 +27,12 @@ public final class NodeMain implements Runnable {
         }
     }
 
-    @Option(names = "--config", scope = CommandLine.ScopeType.INHERIT, defaultValue = "${env:AETHER_NODE_CONFIG:-/etc/aether/node.yml}",
+    @Option(names = "--config", scope = CommandLine.ScopeType.INHERIT, defaultValue = "${env:AETHER_CONFIG_FILE:-/etc/aether/node.yml}",
         description = "Configuration file (default: ${DEFAULT-VALUE})")
     private Path config;
 
     private NodeConfig load() {
-        var loaded = new ConfigLoader("AETHER_NODE_", System.getenv()).load(config, NodeConfig.class);
+        var loaded = new ConfigLoader("AETHER_NODE", System.getenv()).load(config, NodeConfig.class);
         System.setProperty("aether.log.dir", loaded.data().resolve("logs").toString());
         return loaded;
     }

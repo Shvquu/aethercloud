@@ -19,7 +19,7 @@ public final class ControllerMain {
     }
 
     public static void main(String[] args) {
-        var file = System.getenv().getOrDefault("AETHER_CONTROLLER_CONFIG", "/etc/aether/controller.yml");
+        var file = System.getenv().getOrDefault("AETHER_CONFIG_FILE", "/etc/aether/controller.yml");
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--version")) {
                 System.out.println("aether-controller " + AetherVersion.current());
@@ -33,7 +33,7 @@ public final class ControllerMain {
             }
         }
         try {
-            var config = new ConfigLoader("AETHER_CONTROLLER_", System.getenv()).load(Path.of(file), ControllerConfig.class);
+            var config = new ConfigLoader("AETHER_CONTROLLER", System.getenv()).load(Path.of(file), ControllerConfig.class);
             System.setProperty("aether.log.dir", config.data().resolve("logs").toString());
             start(config);
         } catch (ConfigException e) {

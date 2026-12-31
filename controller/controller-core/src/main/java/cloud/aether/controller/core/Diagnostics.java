@@ -91,7 +91,7 @@ public final class Diagnostics {
         var specs = groups.findAll();
         if (specs.stream().anyMatch(g -> g.kind() == InstanceKind.SERVER) && !settings.network().eulaAccepted()) {
             findings.add(new Finding(Severity.CRITICAL, "configuration", "settings", "The Minecraft EULA is not accepted, so no server can start",
-                "Read https://aka.ms/MinecraftEULA and accept it in the system settings"));
+                "Read https://aka.ms/MinecraftEULA and accept it with 'aether settings --accept-eula' or in the system settings"));
         }
         var servers = specs.stream().filter(g -> g.kind() == InstanceKind.SERVER).toList();
         if (specs.stream().anyMatch(g -> g.kind() == InstanceKind.PROXY) && !servers.isEmpty() && servers.stream().noneMatch(g -> g.routing().initial())) {

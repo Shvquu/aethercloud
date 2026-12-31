@@ -38,7 +38,11 @@ public record CoreConfig(int degradedAfterSeconds, int unreachableAfterSeconds, 
 
     @Override
     public void validate(Consumer<String> problems) {
-        if (degradedAfterSeconds < 1 || unreachableAfterSeconds <= degradedAfterSeconds) {
+        // Nodes send a heartbeat every 5 seconds; a lower limit would call healthy nodes degraded.
+        if (degradedAfterSeconds < 10) {
+            problems.accept("cluster.degraded-after-seconds must be at least 10");
+        }
+        if (unreachableAfterSeconds <= degradedAfterSeconds) {
             problems.accept("cluster.unreachable-after-seconds must be greater than cluster.degraded-after-seconds");
         }
         if (drainTimeoutSeconds < 0 || enrollmentTokenHours < 1) {

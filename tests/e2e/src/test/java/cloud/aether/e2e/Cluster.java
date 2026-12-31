@@ -52,15 +52,31 @@ final class Cluster implements AutoCloseable {
 
     Cluster(Path directory) throws Exception {
         this.directory = directory;
-        software = Files.createDirectories(directory.resolve("software"));
-        for (var name : List.of("paper-26.3", "paper-1.21.11", "purpur-1.21.8", "velocity-latest")) {
-            fakeJar(software.resolve(name + ".jar"));
-        }
+        software = software(directory);
         try (var probe = new ServerSocket(0)) {
             port = probe.getLocalPort();
         }
         startController();
         core.settings().updateNetwork(new NetworkSettings("E2E", true, 2));
+    }
+
+    static Path software(Path directory) throws Exception {
+        var software = Files.createDirectories(directory.resolve("software"));
+        for (var name : List.of("paper-26.3", "paper-1.21.11", "purpur-1.21.8", "velocity-latest")) {
+            fakeJar(software.resolve(name + ".jar"));
+        }
+        return software;
+    }
+
+    static NodeConfig nodeConfig(Path directory, String name, Path software, int port) {
+        return new NodeConfig(List.of("127.0.0.1:" + port), directory.resolve(name).toString(), directory.resolve("plugins").toString(), null, List.of(),
+            new SoftwareConfig(null, null, null, false, software.toString()), false, 0);
+    }
+
+    /** Servers survive their agents by design, so the test has to end them. */
+    static void killProcesses(Path directory) {
+        var marker = directory.toString();
+        ProcessHandle.allProcesses().filter(p -> p.info().commandLine().orElse("").contains(marker)).forEach(ProcessHandle::destroyForcibly);
     }
 
     /** The class path of the test goes into the manifest, so the jar stays tiny. */
@@ -89,8 +105,7 @@ final class Cluster implements AutoCloseable {
     }
 
     private NodeConfig config(String name) {
-        return new NodeConfig(List.of("127.0.0.1:" + port), directory.resolve(name).toString(), directory.resolve("plugins").toString(), null, List.of(),
-            new SoftwareConfig(null, null, null, false, software.toString()), false, 0);
+        return nodeConfig(directory, name, software, port);
     }
 
     void addNode(String name) throws Exception {
@@ -150,9 +165,7 @@ final class Cluster implements AutoCloseable {
             agent.close();
         }
         stopController();
-        // Servers survive their agents by design, so the test has to end them.
-        var marker = directory.toString();
-        ProcessHandle.allProcesses().filter(p -> p.info().commandLine().orElse("").contains(marker)).forEach(ProcessHandle::destroyForcibly);
+        killProcesses(directory);
         db.close();
     }
 }

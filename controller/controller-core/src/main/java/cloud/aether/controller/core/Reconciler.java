@@ -247,7 +247,7 @@ public final class Reconciler {
     private void place(Instance pending, GroupSpec group) {
         var network = settings.network();
         if (!group.type().isProxy() && !network.eulaAccepted()) {
-            postpone(pending, "Accept the Minecraft EULA in the system settings before starting servers");
+            postpone(pending, "Accept the Minecraft EULA in the system settings (aether settings --accept-eula) before starting servers");
             return;
         }
         var layers = templates.resolve(group, pending.name());
