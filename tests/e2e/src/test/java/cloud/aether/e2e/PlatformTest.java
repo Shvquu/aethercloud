@@ -100,7 +100,7 @@ class PlatformTest {
         assertThat(settings.path("controller").path("minecraftVersions").toString()).contains("26.3");
 
         // Join a node with exactly the command the client prints.
-        var command = cli(0, "", "root", "register", "eu-1", "--private-address", "127.0.0.1", "--region", "eu", "--ports", "23000-23050").strip();
+        var command = cli(0, "", "root", "register", "eu-1", "--private-address", "127.0.0.1", "--region", "eu", "--ports", "10000-10050").strip();
         assertThat(command).startsWith("sudo aether-node enroll --controller 127.0.0.1:" + nodePort + " --token ");
         var config = Cluster.nodeConfig(directory, "eu-1", Cluster.software(directory), nodePort);
         NodeAgent.enroll(config, "127.0.0.1:" + nodePort, command.substring(command.lastIndexOf(' ') + 1));

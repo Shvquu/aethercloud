@@ -43,6 +43,8 @@ val modules = tasks.register<Sync>("modules") {
 }
 
 tasks.test {
+    // For DocumentationTest.
+    inputs.files(rootProject.fileTree("documentation"), rootProject.fileTree(".") { include("*.md") }).withPathSensitivity(PathSensitivity.RELATIVE)
     val moduleDirectory = files(modules)
     inputs.files(moduleDirectory).withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add { listOf("-Daether.modules=${moduleDirectory.singleFile}") }

@@ -109,7 +109,8 @@ final class Cluster implements AutoCloseable {
     }
 
     void addNode(String name) throws Exception {
-        int first = 21000 + agents.size() * 200 + (int) (ProcessHandle.current().pid() % 40) * 1000;
+        // Below the ports that Linux gives to outgoing connections, and different for each test process.
+        int first = 12000 + agents.size() * 200 + (int) (ProcessHandle.current().pid() % 20) * 1000;
         var enrollment = core.roots().register(new RootRequest(name, null, "127.0.0.1", null, null, name, null, null, null, null, null, null,
             new RootLimits(1, 1, 64, 50, first, first + 199)));
         NodeAgent.enroll(config(name), "127.0.0.1:" + port, enrollment.token());

@@ -1,0 +1,18 @@
+# Changelog
+
+Changes that users notice, newest first. Versions follow [Semantic Versioning](https://semver.org).
+
+## Unreleased
+
+The first version.
+
+- **Controller** with REST API, WebSocket events, roles and tokens, audit log, metrics, alerts, diagnostics and Prometheus output. Several controllers can run for failover.
+- **Node agent** for any number of root servers. Servers keep running while it restarts.
+- **Server and proxy groups** with automatic scaling, placement rules, recovery after crashes and lost roots, persistent servers, and maintenance.
+- **Templates** with versions, inheritance, placeholders and rolling updates with automatic return.
+- **AETHER-Bridge** for Paper, Purpur and Folia, Minecraft 1.21 to 1.21.11 and 26.1 to 26.3, with an API for plugins.
+- **AETHER-Proxy** for Velocity 3.4 and 4.4: routing, fallback, several proxies on several roots, and transfer of players when a proxy stops.
+- **Dashboard**, **command line** and **Java SDK**.
+- **Cloudflare module** for DNS and Spectrum, with a dry run and protection for records of others.
+- **Modules**: an interface for extensions of the controller.
+- **Installers** for Debian and Ubuntu with upgrades that undo themselves on failure, backups and restore, and container images.

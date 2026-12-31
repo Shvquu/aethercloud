@@ -102,7 +102,7 @@ public final class Stack {
 
     private static void node(AetherClient aether, Path directory, Path software, int port, String name, String address, String region, double latitude, double longitude,
                              int index) throws Exception {
-        int first = 24000 + index * 100;
+        int first = 11000 + index * 100;
         var enrollment = aether.roots().register(new RootRequest(name, null, address, "127.0.0.1", null, region, latitude, longitude, List.of("nvme"), null, null, null,
             new RootLimits(1, 1, 64, 50, first, first + 99))).join();
         var config = Cluster.nodeConfig(directory, name, software, port);
