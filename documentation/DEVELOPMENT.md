@@ -49,7 +49,7 @@ To try things, `./gradlew :tests:e2e:stack` starts a controller, two nodes and s
 | `AETHER_TEST_VELOCITY` | Velocity jars as `3.4.0=/path/a.jar,4.4.2=/path/b.jar`. `scripts/download-velocity.sh` downloads them. Without it, tests with real proxies are skipped |
 
 In most tests a small program takes the place of the Minecraft server, because Minecraft may only be started by someone who has accepted its EULA. It uses the same
-connection code as the plugin. The workflow *Real Paper servers* on GitHub starts the real thing, for every supported version; whoever starts it
+connection code as the plugin. The workflow *Real Paper servers* on GitHub starts the real thing, in seven versions from 1.21.1 to 26.3; whoever starts it
 accepts the EULA there.
 
 ## Dashboard
