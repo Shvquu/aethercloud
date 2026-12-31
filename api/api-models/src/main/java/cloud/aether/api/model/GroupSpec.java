@@ -36,7 +36,7 @@ public record GroupSpec(String name, SoftwareType type, String minecraftVersion,
                         Boolean kickAtMaintenance, Map<String, String> messages, ProxySpec proxy) implements Validatable {
     /** Names of the messages that a proxy group can set. */
     public static final Set<String> PROXY_MESSAGES = Set.of("maintenance", "server-maintenance", "no-server", "moved", "kicked", "already-there",
-        "unavailable", "restart");
+        "unavailable", "restart", "server-started", "server-stopped");
     /** Names of the messages that a server group can set. They come before those of the proxy group. */
     public static final Set<String> SERVER_MESSAGES = Set.of("maintenance", "moved", "kicked");
 

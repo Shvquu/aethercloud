@@ -97,6 +97,8 @@ const PROXY_MESSAGES: Record<string, [label: string, hint: string]> = {
   unavailable: ["Server cannot be reached", "<server> is the server or group."],
   "already-there": ["Already in the lobby", "For /hub."],
   restart: ["Proxy restarts", "For players who cannot be handed over to another proxy."],
+  "server-started": ["Server started", "For players with the permission aether.notify."],
+  "server-stopped": ["Server stopped", "For players with the permission aether.notify."],
 };
 const SERVER_MESSAGES: typeof PROXY_MESSAGES = {
   maintenance: ["This group in maintenance", "Also for players who have to leave then. <server> is the server."],

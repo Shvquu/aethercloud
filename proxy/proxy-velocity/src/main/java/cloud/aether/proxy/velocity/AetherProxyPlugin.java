@@ -57,6 +57,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
     private RoutingListener routing;
     private Maintenance maintenance;
     private Settings settings;
+    private Notifications notifications;
 
     @Inject
     public AetherProxyPlugin(ProxyServer proxy, Logger log, @DataDirectory Path directory) {
@@ -76,6 +77,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             return;
         }
         settings = Settings.load(directory, log);
+        notifications = new Notifications(proxy, settings);
         tracker = new PlayerTracker(link, travellers);
         routing = new RoutingListener(proxy, router, travellers, settings, link::instance, log);
         proxy.getEventManager().register(this, tracker);
@@ -263,6 +265,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
         registry.apply(backends);
         settings.apply(backends, link.instance().group());
         maintenance.enforce();
+        notifications.apply(backends);
     }
 
     @Override
