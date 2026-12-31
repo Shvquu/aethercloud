@@ -31,6 +31,7 @@ public final class ControlPlane implements AutoCloseable {
     private final BackendDirectory backends;
     private final PlayerService players;
     private final MonitoringService monitoring;
+    private final BackupService backups;
     private final AccountService accounts;
     private final AuditRepository audit;
     private final PlayerRepository playerRepository;
@@ -43,8 +44,8 @@ public final class ControlPlane implements AutoCloseable {
     private volatile boolean running;
 
     public ControlPlane(ClusterState state, RootRepository roots, InstanceService instances, Reconciler reconciler, ScalingEngine scaling,
-                        BackendDirectory backends, PlayerService players, MonitoringService monitoring, AccountService accounts, AuditRepository audit,
-                        PlayerRepository playerRepository, CoreConfig config, ExecutorService workers) {
+                        BackendDirectory backends, PlayerService players, MonitoringService monitoring, BackupService backups, AccountService accounts,
+                        AuditRepository audit, PlayerRepository playerRepository, CoreConfig config, ExecutorService workers) {
         this.state = state;
         this.roots = roots;
         this.instances = instances;
@@ -53,6 +54,7 @@ public final class ControlPlane implements AutoCloseable {
         this.backends = backends;
         this.players = players;
         this.monitoring = monitoring;
+        this.backups = backups;
         this.accounts = accounts;
         this.audit = audit;
         this.playerRepository = playerRepository;
@@ -78,6 +80,7 @@ public final class ControlPlane implements AutoCloseable {
         repeat("heartbeats", Duration.ofSeconds(10), () -> roots.touchHeartbeats(state.connectedNodes()));
         repeat("metrics", Duration.ofSeconds(15), monitoring::sample);
         repeat("downsampling", Duration.ofMinutes(5), monitoring::downsample);
+        repeat("backups", Duration.ofSeconds(30), backups::run);
         repeat("housekeeping", Duration.ofHours(1), this::housekeeping);
         LOG.info("Control plane started");
     }

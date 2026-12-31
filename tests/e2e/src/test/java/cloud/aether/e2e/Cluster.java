@@ -70,7 +70,7 @@ final class Cluster implements AutoCloseable {
 
     static NodeConfig nodeConfig(Path directory, String name, Path software, int port) {
         return new NodeConfig(List.of("127.0.0.1:" + port), directory.resolve(name).toString(), directory.resolve("plugins").toString(), null, List.of(),
-            new SoftwareConfig(null, null, null, false, software.toString()), false, 0);
+            new SoftwareConfig(null, null, null, false, software.toString()), false, 0, null, 1);
     }
 
     /** Servers survive their agents by design, so the test has to end them. */
@@ -125,7 +125,7 @@ final class Cluster implements AutoCloseable {
     void startNode(String name, boolean stopServers) throws Exception {
         var c = config(name);
         var agent = new NodeAgent(new NodeConfig(c.controllers(), c.dataDirectory(), c.pluginsDirectory(), c.templatesDirectory(), c.javaHomes(), c.software(),
-            stopServers, c.consoleMaxMb()), OPTIONS, () -> { });
+            stopServers, c.consoleMaxMb(), c.backupsDirectory(), c.backupMinFreeMb()), OPTIONS, () -> { });
         agent.start();
         agents.put(name, agent);
         await(() -> core.state().status(core.view().requireRoot(name)) == NodeStatus.ONLINE);

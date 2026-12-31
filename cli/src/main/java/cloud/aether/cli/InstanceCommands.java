@@ -99,7 +99,7 @@ abstract class InstanceCommands {
             : i -> i.state() == InstanceState.RUNNING && i.startedAt() != null && !i.startedAt().equals(before.get(i.id())));
     }
 
-    @Command(description = "Delete, including all files")
+    @Command(description = "Delete, including all files; backups stay")
     public int delete(@Parameters(arity = "1..*", paramLabel = "NAME") List<String> names) {
         cli.confirm("Delete " + label + " " + String.join(", ", names) + " with all files?");
         return finish(each(names, n -> cli.await(api().delete(n))), "Deleted", null);

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Boxes, Cloud, Cpu, FileStack, KeyRound, LayoutDashboard, LogOut, Map, Menu as MenuIcon, Moon, Network, ScrollText, Server, Settings, Sun, UserRound, Users,
+  Activity, Archive, Boxes, Cloud, Cpu, FileStack, KeyRound, LayoutDashboard, LogOut, Map, Menu as MenuIcon, Moon, Network, ScrollText, Server, Settings, Sun, UserRound, Users,
   UsersRound, Waypoints, Wifi, WifiOff, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -39,6 +39,7 @@ const NAVIGATION: { title?: string; items: Item[] }[] = [
       { href: "/servers/", label: "Servers", icon: Server, permission: "instances.read" },
       { href: "/proxies/", label: "Proxies", icon: Waypoints, permission: "instances.read" },
       { href: "/groups/", label: "Groups", icon: Boxes, permission: "groups.read" },
+      { href: "/backups/", label: "Backups", icon: Archive, permission: "instances.read" },
       { href: "/templates/", label: "Templates", icon: FileStack, permission: "templates.read" },
       { href: "/players/", label: "Players", icon: UsersRound, permission: "players.read" },
     ],

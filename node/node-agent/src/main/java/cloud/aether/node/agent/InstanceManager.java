@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,12 +41,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /** Runs the instances the controller assigns to this node, from provisioning to removal. */
 final class InstanceManager {
     private static final Logger LOG = LoggerFactory.getLogger(InstanceManager.class);
     private static final Pattern READY = Pattern.compile("Done \\([0-9.,]+s\\)!");
+    private static final Pattern BEFORE_MESSAGE = Pattern.compile("(\\[[^\\]]*]:?\\s*)*");
     private static final Pattern INSTANCE_ID = Pattern.compile("[a-z]{3}_[A-Za-z0-9]{1,40}");
     private static final Duration TERMINATE_TIMEOUT = Duration.ofSeconds(15);
     private static final Duration EVACUATION_TIMEOUT = Duration.ofSeconds(10);
@@ -99,27 +102,40 @@ final class InstanceManager {
     private final Paths paths;
     private final JavaRuntimes java;
     private final SoftwareRepository software;
-    private final InstanceFiles files;
+    private final InstanceFiles preparation;
     private final MachineMonitor monitor;
     private final Output output;
     private final Map<String, Managed> instances = new ConcurrentHashMap<>();
+    /** Held while the files of an instance are prepared, copied, replaced or removed. */
+    private final Map<String, ReentrantLock> files = new ConcurrentHashMap<>();
     private final ExecutorService workers = Threads.virtual("aether-instance");
     private volatile LinkServer link;
+    /** Ends work on the files of an instance that is about to be removed. */
+    private volatile Consumer<String> beforeRemoval = id -> { };
     private volatile boolean closing;
 
-    InstanceManager(NodeConfig config, String nodeName, JavaRuntimes java, SoftwareRepository software, InstanceFiles files, MachineMonitor monitor, Output output) {
+    InstanceManager(NodeConfig config, String nodeName, JavaRuntimes java, SoftwareRepository software, InstanceFiles preparation, MachineMonitor monitor, Output output) {
         this.config = config;
         this.nodeName = nodeName;
         this.paths = Paths.below(config.data());
         this.java = java;
         this.software = software;
-        this.files = files;
+        this.preparation = preparation;
         this.monitor = monitor;
         this.output = output;
     }
 
     void useLink(LinkServer server) {
         link = server;
+    }
+
+    void beforeRemoval(Consumer<String> action) {
+        beforeRemoval = action;
+    }
+
+    /** The lock on the files of an instance. Who holds it for longer has to end when the instance is removed, see {@link #beforeRemoval}. */
+    ReentrantLock files(String instanceId) {
+        return files.computeIfAbsent(instanceId, id -> new ReentrantLock());
     }
 
     /** Takes over the processes that kept running while the agent was down. */
@@ -156,10 +172,15 @@ final class InstanceManager {
         return new ConsoleFile(paths.consoles().resolve(id + ".log"), config.consoleMaxMb() * 1024L * 1024);
     }
 
-    private Path directory(String id) {
+    /** Ids become names of files. */
+    static void requireId(String id) {
         if (id == null || !INSTANCE_ID.matcher(id).matches()) {
             throw AetherException.invalid("Invalid instance id");
         }
+    }
+
+    Path directory(String id) {
+        requireId(id);
         return paths.instances().resolve(id);
     }
 
@@ -207,7 +228,7 @@ final class InstanceManager {
             int javaVersion;
             List<String> jarArguments;
             if (spec.software() == SoftwareType.CUSTOM) {
-                files.prepare(spec, nodeName, directory);
+                prepare(spec, nodeName, directory);
                 jar = directory.resolve("server.jar");
                 javaVersion = Compatibility.requiredJava(spec.software(), spec.version());
                 jarArguments = List.of();
@@ -216,7 +237,7 @@ final class InstanceManager {
                 }
             } else {
                 var resolved = software.resolve(spec.software(), spec.version(), spec.build());
-                files.prepare(spec, nodeName, directory);
+                prepare(spec, nodeName, directory);
                 jar = resolved.jar();
                 javaVersion = resolved.javaVersion();
                 jarArguments = resolved.jvmArguments();
@@ -238,6 +259,21 @@ final class InstanceManager {
                 }
                 finish(managed, InstanceState.CRASHED, null, "Start failed: " + AetherException.describe(e));
             }
+        }
+    }
+
+    /** Waits while the files are copied or replaced: a backup of a stopped server has to be one state of it. */
+    private void prepare(StartInstance spec, String node, Path directory) {
+        var lock = files(spec.instanceId());
+        try {
+            lock.lockInterruptibly();
+        } catch (InterruptedException e) {
+            throw AetherException.conflict("stopped");
+        }
+        try {
+            preparation.prepare(spec, node, directory);
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -513,6 +549,9 @@ final class InstanceManager {
     /** Stops the instance if needed and removes everything that belongs to it. Returns when it is gone. */
     void delete(String instanceId) {
         stopAndWait(instanceId);
+        beforeRemoval.accept(instanceId);
+        var lock = files(instanceId);
+        lock.lock();
         try {
             SafePaths.deleteTree(directory(instanceId));
             for (var suffix : List.of(".log", ".log.1")) {
@@ -521,6 +560,8 @@ final class InstanceManager {
             Files.deleteIfExists(InstanceRecord.file(paths.records(), instanceId));
         } catch (IOException e) {
             throw new java.io.UncheckedIOException(e);
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -533,12 +574,17 @@ final class InstanceManager {
         if (managed != null && managed.spec.persistent()) {
             var target = paths.discarded().resolve(managed.spec.name() + "-" + instanceId);
             stopAndWait(instanceId);
+            beforeRemoval.accept(instanceId);
+            var lock = files(instanceId);
+            lock.lock();
             try {
                 Files.createDirectories(paths.discarded());
                 Files.move(directory(instanceId), target);
                 LOG.warn("The controller does not know {}. It was stopped, and its files are kept in {}", managed.spec.name(), target);
             } catch (IOException e) {
                 throw new java.io.UncheckedIOException(e);
+            } finally {
+                lock.unlock();
             }
         }
         delete(instanceId);
@@ -575,6 +621,77 @@ final class InstanceManager {
                 return;
             }
         }
+    }
+
+    // ---- backups -------------------------------------------------------------------------------------------------
+
+    /**
+     * The process whose files are about to be copied, or null if the instance does not run. While it starts or stops, its files change
+     * in ways that nobody can pause.
+     */
+    ServerProcess processForBackup(String instanceId) {
+        var managed = instances.get(instanceId);
+        if (managed == null) {
+            return null;
+        }
+        if (managed.state != InstanceState.RUNNING) {
+            throw AetherException.conflict(managed.spec.name() + " is " + managed.state.name().toLowerCase(Locale.ROOT) + "; try again when it runs or has stopped");
+        }
+        return managed.process;
+    }
+
+    /** Whether the instance is as it was when {@link #processForBackup} returned {@code process}. */
+    boolean isUnchanged(String instanceId, ServerProcess process) {
+        var managed = instances.get(instanceId);
+        return managed == null ? process == null : managed.process == process && (process == null || managed.state == InstanceState.RUNNING && process.isAlive());
+    }
+
+    boolean isActive(String instanceId) {
+        return instances.containsKey(instanceId);
+    }
+
+    /** Whether the instance has a process that takes commands. */
+    boolean isRunning(String instanceId) {
+        var managed = instances.get(instanceId);
+        return managed != null && managed.process != null && managed.process.isAlive();
+    }
+
+    boolean isProxy(String instanceId) {
+        return require(instanceId).spec.software().isProxy();
+    }
+
+    /** Proxies and servers with software of their own have no commands that AETHER knows. */
+    boolean hasWorlds(String instanceId) {
+        var software = require(instanceId).spec.software();
+        return software == SoftwareType.PAPER || software == SoftwareType.PURPUR;
+    }
+
+    /**
+     * Sends a command and waits until the server itself writes one of the answers. Returns the answer, or null if none comes in time.
+     * What players write does not count: their names stand before it, not only the time and other values in brackets.
+     */
+    String ask(String instanceId, String command, Duration timeout, List<String> answers) {
+        var managed = require(instanceId);
+        long position = managed.console.end();
+        command(instanceId, command);
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (System.nanoTime() < deadline && managed.process.isAlive()) {
+            for (var line : managed.console.since(position)) {
+                for (var answer : answers) {
+                    int at = line.indexOf(answer);
+                    if (at >= 0 && BEFORE_MESSAGE.matcher(line.substring(0, at)).matches()) {
+                        return answer;
+                    }
+                }
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw AetherException.conflict("interrupted");
+            }
+        }
+        return null;
     }
 
     // ---- interaction ---------------------------------------------------------------------------------------------

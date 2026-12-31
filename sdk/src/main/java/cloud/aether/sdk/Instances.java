@@ -1,7 +1,9 @@
 package cloud.aether.sdk;
 
+import cloud.aether.api.model.BackupView;
 import cloud.aether.api.model.CommandRequest;
 import cloud.aether.api.model.CrashReport;
+import cloud.aether.api.model.CreateBackupRequest;
 import cloud.aether.api.model.CreateInstanceRequest;
 import cloud.aether.api.model.FileContent;
 import cloud.aether.api.model.FileEntry;
@@ -109,6 +111,16 @@ public final class Instances {
 
     public CompletableFuture<List<CrashReport>> crashes(String id) {
         return http.list(one(id) + "/crashes", CrashReport.class);
+    }
+
+    /** Backups of a persistent instance, newest first. */
+    public CompletableFuture<List<BackupView>> backups(String id) {
+        return http.list(one(id) + "/backups", BackupView.class);
+    }
+
+    /** Copies the files of a persistent instance, which may run. The answer comes at once: the backup is {@code RUNNING} until it is finished. */
+    public CompletableFuture<BackupView> backup(String id, String note) {
+        return http.send("POST", one(id) + "/backups", new CreateBackupRequest(note), BackupView.class);
     }
 
     public CompletableFuture<List<FileEntry>> files(String id, String directory) {

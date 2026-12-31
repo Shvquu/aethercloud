@@ -53,6 +53,29 @@ public final class ConsoleFile {
         }
     }
 
+    /** Where output continues; for {@link #since}. */
+    public long end() {
+        try {
+            return Files.size(file);
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    /** Lines written after {@code position}, without moving the position of {@link #readNew}. */
+    public List<String> since(long position) {
+        try (var in = new RandomAccessFile(file.toFile(), "r")) {
+            // A shorter file was rotated.
+            long start = Math.max(in.length() < position ? 0 : position, in.length() - TAIL_WINDOW);
+            in.seek(start);
+            var data = new byte[(int) (in.length() - start)];
+            in.readFully(data);
+            return clean(new String(data, StandardCharsets.UTF_8).split("\r?\n"));
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
     /** Lets {@link #readNew} start with output written from now on. */
     public synchronized void skipToEnd() {
         try {

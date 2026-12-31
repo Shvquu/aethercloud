@@ -19,6 +19,8 @@ public final class Permissions {
     public static final String INSTANCES_CONSOLE = "instances.console";
     /** Read and edit files of instances. */
     public static final String INSTANCES_FILES = "instances.files";
+    /** Make, restore and delete backups. Restoring replaces the files of an instance. */
+    public static final String INSTANCES_BACKUPS = "instances.backups";
     public static final String TEMPLATES_READ = "templates.read";
     public static final String TEMPLATES_WRITE = "templates.write";
     public static final String PLAYERS_READ = "players.read";
@@ -33,8 +35,8 @@ public final class Permissions {
 
     /** Every concrete permission of the core. Modules contribute more. */
     public static final List<String> CORE = List.of(SYSTEM_READ, SYSTEM_WRITE, ROOTS_READ, ROOTS_WRITE, GROUPS_READ, GROUPS_WRITE,
-        INSTANCES_READ, INSTANCES_WRITE, INSTANCES_CONSOLE, INSTANCES_FILES, TEMPLATES_READ, TEMPLATES_WRITE, PLAYERS_READ, PLAYERS_WRITE,
-        MONITORING_READ, MODULES_READ, MODULES_WRITE, USERS_READ, USERS_WRITE, TOKENS_WRITE, AUDIT_READ);
+        INSTANCES_READ, INSTANCES_WRITE, INSTANCES_CONSOLE, INSTANCES_FILES, INSTANCES_BACKUPS, TEMPLATES_READ, TEMPLATES_WRITE,
+        PLAYERS_READ, PLAYERS_WRITE, MONITORING_READ, MODULES_READ, MODULES_WRITE, USERS_READ, USERS_WRITE, TOKENS_WRITE, AUDIT_READ);
 
     private Permissions() {
     }

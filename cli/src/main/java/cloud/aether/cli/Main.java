@@ -22,7 +22,7 @@ import java.util.Map;
 /** The {@code aether} command. */
 @Command(name = "aether", description = "Controls an AETHER cloud", versionProvider = Main.Version.class, synopsisSubcommandLabel = "COMMAND",
     subcommands = {AccountCommands.Token.class, RootCommand.class, NodeCommand.class, GroupCommand.class, ServerCommand.class,
-        ProxyCommand.class, TemplateCommand.class, PlayerCommand.class, ModuleCommand.class})
+        ProxyCommand.class, BackupCommand.class, TemplateCommand.class, PlayerCommand.class, ModuleCommand.class})
 public final class Main implements Runnable {
     static final class Version implements CommandLine.IVersionProvider {
         @Override
