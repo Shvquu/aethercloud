@@ -4,6 +4,7 @@ import cloud.aether.common.AetherException;
 import cloud.aether.common.AetherVersion;
 import cloud.aether.common.config.ConfigException;
 import cloud.aether.common.config.ConfigLoader;
+import cloud.aether.node.process.ConsoleScreens;
 import cloud.aether.protocol.Connection;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -15,7 +16,7 @@ import java.util.concurrent.CountDownLatch;
 
 /** Command line of the node agent. */
 @Command(name = "aether-node", description = "AETHER node agent", mixinStandardHelpOptions = true, versionProvider = NodeMain.Version.class,
-    subcommands = {NodeMain.Run.class, NodeMain.Enroll.class})
+    subcommands = {NodeMain.Run.class, NodeMain.Enroll.class, NodeMain.Screen.class})
 public final class NodeMain implements Runnable {
     /** Tells the service manager that the exit was intended to be followed by a restart. */
     static final int EXIT_RESTART = 75;
@@ -98,6 +99,34 @@ public final class NodeMain implements Runnable {
             NodeAgent.enroll(main.load(), controller, token);
             System.out.println("Enrolled. Start the agent with: systemctl enable --now aether-node");
             return 0;
+        }
+    }
+
+    @Command(name = "screen", description = "Open the console of a running server or proxy on this machine, or list all of them", mixinStandardHelpOptions = true,
+        footer = {"", "Leave the console with Ctrl-A, then D. The server keeps running."})
+    static final class Screen implements Callable<Integer> {
+        @CommandLine.ParentCommand
+        private NodeMain main;
+        @CommandLine.Parameters(arity = "0..1", description = "Name of the server or proxy. Without it, the names are listed")
+        private String name;
+
+        @Override
+        public Integer call() throws Exception {
+            var screens = new ConsoleScreens(main.load().screens());
+            if (!ConsoleScreens.isInstalled()) {
+                throw AetherException.conflict("screen is not installed. Install it with 'sudo apt-get install screen'; a minute later the consoles are here");
+            }
+            if (name == null) {
+                var sessions = screens.sessions();
+                sessions.forEach(session -> System.out.println(session.name()));
+                if (sessions.isEmpty()) {
+                    System.err.println("No server is running on this machine");
+                }
+                return 0;
+            }
+            var session = screens.find(name).orElseThrow(() -> AetherException.conflict("There is no console of '" + name
+                + "' on this machine. 'aether-node screen' lists all. Servers started by version 1.0 get one with their next start"));
+            return screens.attach(session);
         }
     }
 

@@ -79,6 +79,17 @@ if [ -z "${SOFTWARE:-}" ]; then
     on 'aether proxy logs Proxy-1 | grep -i "aether"'
 fi
 
+step "Opening its console with screen"
+# As someone types it: in a terminal, from an account that may use sudo. Ctrl-C has to be harmless, and Ctrl-A D leaves.
+console() {
+    docker exec -i -u owner "$name" bash -c '(sleep 5; printf "\003%s\r" "$1"; sleep 3; printf "\001d"; sleep 2) \
+        | TERM=xterm-new timeout 60 script -qec "stty rows 24 cols 120; sudo aether-node screen Proxy-1" /dev/null' - "$1"
+}
+until_true 90 '[[ $(aether-node screen) == Proxy-1 ]]'
+console aether-screen-test | tee /dev/stderr | grep "detached"
+on 'aether proxy logs Proxy-1 | grep "command does not exist"'
+on 'aether-node screen | grep -x Proxy-1 && [[ $(aether --json proxy list | jq -r ".[0].state") == RUNNING ]]'
+
 if [ -n "${PAPER:-}" ]; then
     on 'aether settings --accept-eula'
     for version in $PAPER; do

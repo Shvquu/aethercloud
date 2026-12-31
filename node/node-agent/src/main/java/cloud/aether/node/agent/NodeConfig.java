@@ -45,6 +45,11 @@ public record NodeConfig(List<String> controllers, String dataDirectory, String 
         return backupsDirectory == null ? data().resolve("backups") : Path.of(backupsDirectory).toAbsolutePath();
     }
 
+    /** Sockets of the screen sessions with the consoles of servers. */
+    public Path screens() {
+        return data().resolve("screens");
+    }
+
     @Override
     public void validate(Consumer<String> problems) {
         for (var controller : controllers) {
