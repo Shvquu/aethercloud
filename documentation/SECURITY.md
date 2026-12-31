@@ -89,7 +89,7 @@ Behind a web server, the controller sees the address of a client only if `securi
   nodes.
 - A node accepts orders only from the controller it was enrolled with, and none from one that is no longer the leader.
 - Orders are fixed operations such as "start this server". There is none that runs a shell command. Console commands go to the
-  input of the server, and arguments never pass through a shell.
+  input of the server, and arguments are never interpreted by a shell.
 - Downloads are checked against the SHA-256 that PaperMC publishes, and templates against that of the controller. PurpurMC publishes only MD5 sums, which
   detect damage but not a determined attacker; the connection itself is HTTPS.
 
@@ -135,7 +135,8 @@ sudo systemctl start aether-controller
 ## Audit log
 
 Every change is recorded with account or token, address, time, endpoint and result, including changes that were refused, and sign-ins. Console
-commands are recorded with their text, because they change servers; so do not type passwords into a console. The log can be read with
+commands are recorded with their text, because they change servers; so do not type passwords into a console. Commands typed on a root server with
+[`aether-node screen`](NODE.md#consoles-with-screen) are not recorded; that needs root rights there. The log can be read with
 `audit.read`, not changed through the API, and is kept for a year (`cluster.retention.audit-days`).
 
 Changes by plugins are recorded with the name of their server, those by modules with the id of the module. Sending players and showing them messages is

@@ -68,6 +68,11 @@ ensure_java() {
     [ -n "$(java_home "$release")" ] || fail "Java $release was installed but not found below /usr/lib/jvm"
 }
 
+# For the consoles of servers in the terminal. The agent works without it.
+ensure_screen() {
+    command -v screen > /dev/null || (apt_install screen) || warn "Without screen, the consoles of servers can't be opened with aether-node screen"
+}
+
 create_user() {
     getent passwd "$1" > /dev/null || useradd --system --user-group --home-dir "$2" --no-create-home --shell /usr/sbin/nologin "$1"
     install -d -m 0700 -o "$1" -g "$1" "$2"

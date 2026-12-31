@@ -7,6 +7,7 @@ import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.NodeStatus;
 import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.Instance;
+import cloud.aether.node.process.ConsoleScreens;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -160,10 +161,13 @@ class ClusterTest {
         assertThat(after.id()).isEqualTo(before.id());
         assertThat(after.crashes()).isZero();
         assertThat(pid(after)).isEqualTo(pid);
-        // The agent has lost the console input, so this goes through the plugin.
+        // The input of the console outlives the agent that opened it.
         cluster.await(() -> cluster.core.state().stats(after.id()).filter(s -> s.heapMaxMb() > 0).isPresent());
         cluster.core.instances().command(after, "hello again").join();
         cluster.await(() -> cluster.log(after).contains("unknown command hello again"));
+        if (ConsoleScreens.isInstalled()) {
+            assertThat(new ConsoleScreens(cluster.nodeDirectory("eu").resolve("screens")).sessions()).extracting(ConsoleScreens.Session::name).containsExactly("Survival-1");
+        }
         cluster.core.instances().stop(after, false);
         cluster.await(() -> cluster.members("Survival").getFirst().state() == InstanceState.STOPPED);
         assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive)).isEmpty();

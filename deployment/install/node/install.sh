@@ -32,6 +32,7 @@ require_root
 [ ! -e "$AETHER_HOME/node" ] || fail "The node agent is already installed. Use ./upgrade.sh"
 [ -z "$token_file" ] || [ -r "$token_file" ] || fail "$token_file can't be read"
 apt_install ca-certificates
+ensure_screen
 # The agent itself needs Java 21.
 for release in $(printf '%s\n' 21 $java | sort -un); do
     ensure_java "$release"
