@@ -1,4 +1,4 @@
-import cloud.aether.build.LinkCheck
+import cloud.aether.gradle.LinkCheck
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 // Plugins for Paper and Velocity: one jar with everything the platform does not provide.
