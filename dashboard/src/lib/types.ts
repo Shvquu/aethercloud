@@ -424,3 +424,139 @@ export interface RootGroup {
   description?: string;
   roots: string[];
 }
+
+// ---- Cloudflare module ----
+
+export type DnsType = "A" | "AAAA" | "CNAME" | "SRV" | "TXT";
+export type DnsPurpose = "MINECRAFT" | "PROXY" | "INFRASTRUCTURE" | "DASHBOARD" | "API";
+export type DnsState = "UNKNOWN" | "SYNCED" | "PENDING" | "CONFLICT" | "HOLDING" | "ERROR" | "PAUSED" | "REMOVING";
+
+export interface DnsRecord {
+  id?: string;
+  type: DnsType;
+  name: string;
+  content: string;
+  ttl: number;
+  proxied: boolean;
+  comment?: string;
+}
+
+export interface DnsPolicy {
+  id: string;
+  account: string;
+  zoneId: string;
+  zone: string;
+  name: string;
+  type: DnsType;
+  purpose: DnsPurpose;
+  enabled: boolean;
+  ttl: number;
+  proxied: boolean;
+  description: string;
+  values: string[];
+  service?: string;
+  priority: number;
+  weight: number;
+  port: number;
+  proxyGroup?: string;
+  maxValues: number;
+  whenEmpty: "KEEP" | "REMOVE" | "FALLBACK";
+  fallback: string[];
+  withdrawDelaySeconds: number;
+  probe: boolean;
+  removing: boolean;
+}
+
+export interface DnsChange {
+  action: "CREATE" | "UPDATE" | "DELETE" | "ADOPT" | "RELEASE";
+  before?: DnsRecord;
+  after?: DnsRecord;
+  reason: string;
+}
+
+export interface DnsPlan {
+  changes: DnsChange[];
+  conflicts: string[];
+  notes: string[];
+}
+
+export interface DnsPolicyView {
+  policy: DnsPolicy;
+  status: {
+    state: DnsState;
+    message?: string;
+    notes: string[];
+    conflicts: string[];
+    records: DnsRecord[];
+    pending: DnsChange[];
+    syncedAt?: string;
+    health?: { result: "OK" | "PROPAGATING" | "MISMATCH" | "UNKNOWN"; message?: string; answers: { record: string; values: string[] }[]; checkedAt: string };
+  };
+}
+
+export interface DnsZone {
+  account: string;
+  id: string;
+  name: string;
+  status: string;
+  plan: string;
+}
+
+export interface CloudflareAccount {
+  id: string;
+  name: string;
+  createdAt: string;
+  zones: DnsZone[];
+  error?: string;
+}
+
+export interface SpectrumPolicy {
+  id: string;
+  account: string;
+  zoneId: string;
+  zone: string;
+  name: string;
+  port: number;
+  enabled: boolean;
+  proxyGroup?: string;
+  origins: string[];
+  proxyProtocol: boolean;
+  probe: boolean;
+}
+
+export interface SpectrumView {
+  policy: SpectrumPolicy;
+  state: DnsState;
+  message?: string;
+  notes: string[];
+  origins: string[];
+  syncedAt?: string;
+}
+
+export interface CloudflareOverview {
+  dryRun: boolean;
+  spectrum: boolean;
+  accounts: CloudflareAccount[];
+  records: DnsPolicyView[];
+  spectrumApps: SpectrumView[];
+}
+
+export interface ListedRecord {
+  record: DnsRecord;
+  owner: "FOREIGN" | "POLICY" | "ORPHAN" | "OTHER_INSTALLATION";
+  policy?: string;
+}
+
+export interface DnsLogEntry {
+  id: string;
+  at: string;
+  actor: string;
+  policy?: string;
+  zone: string;
+  action: DnsChange["action"];
+  target: string;
+  before?: string;
+  after?: string;
+  reason: string;
+  error?: string;
+}

@@ -40,6 +40,9 @@ const CHANGES: Record<string, string[]> = {
   ResourceUsageChanged: ["/roots", "/servers", "/proxies", "/monitoring/metrics"],
   AlertOpened: ["/monitoring/alerts", "/system/status"],
   AlertResolved: ["/monitoring/alerts", "/system/status"],
+  "cloudflare.DnsChanged": ["/modules/cloudflare"],
+  "cloudflare.StatusChanged": ["/modules/cloudflare"],
+  "cloudflare.PolicyRemoved": ["/modules/cloudflare"],
 };
 const CONFIGURATION: Record<string, string[]> = {
   group: ["/groups", "/proxy-groups"],

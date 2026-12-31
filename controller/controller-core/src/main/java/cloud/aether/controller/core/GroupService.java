@@ -7,6 +7,7 @@ import cloud.aether.api.model.Permissions;
 import cloud.aether.api.model.ScalingSpec;
 import cloud.aether.common.AetherException;
 import cloud.aether.controller.database.GroupRepository;
+import cloud.aether.controller.database.Instance.Desired;
 import cloud.aether.controller.database.InstanceRepository;
 import cloud.aether.controller.database.TemplateRepository;
 
@@ -115,16 +116,21 @@ public final class GroupService {
                 group.memory(), group.resources(), ScalingSpec.defaults(), group.placement(), group.recovery(), group.routing(), group.templates(), false,
                 group.persistent(), true, group.priority(), group.ports(), group.jvmArgs(), group.properties(), group.variables(),
                 group.startupTimeoutSeconds(), group.stopTimeoutSeconds()));
-            members.forEach(service::delete);
-            awaitEmpty(group);
+            removeInstances(group);
         }
         groups.delete(group.name());
         changed(group.name());
     }
 
-    private void awaitEmpty(GroupSpec group) {
+    private void removeInstances(GroupSpec group) {
         long deadline = System.nanoTime() + Duration.ofSeconds(group.stopTimeoutSeconds() + 30L).toNanos();
-        while (!instances.findByGroup(group.name()).isEmpty()) {
+        while (true) {
+            var remaining = instances.findByGroup(group.name());
+            if (remaining.isEmpty()) {
+                return;
+            }
+            // Looked up again each time: a pass that had read the group before the update above may still have created some.
+            remaining.forEach(i -> service.mutate(i.id(), current -> current.withDesired(Desired.DELETED)));
             if (System.nanoTime() > deadline) {
                 throw AetherException.conflict("The instances of '" + group.name() + "' are still being removed; delete the group again in a moment");
             }

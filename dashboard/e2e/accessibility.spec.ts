@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const PAGES = ["/", "/map/", "/servers/", "/groups/", "/groups/edit/?name=Lobby&kind=SERVER", "/templates/view/?name=lobby", "/players/", "/roots/", "/nodes/",
-  "/monitoring/", "/api-access/", "/users/", "/audit/", "/settings/", "/account/"];
+  "/monitoring/", "/api-access/", "/users/", "/audit/", "/settings/", "/account/", "/cloudflare/", "/cloudflare/?tab=zones", "/cloudflare/?tab=changes"];
 
 for (const colorScheme of ["dark", "light"] as const) {
   test(`has no detectable accessibility problems in the ${colorScheme} theme`, async ({ browser }) => {

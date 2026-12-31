@@ -42,32 +42,41 @@ export function Console({ instance }: { instance: Instance }) {
   const running = instance.state === "RUNNING" || instance.state === "STARTING" || instance.state === "STOPPING";
 
   useEffect(() => {
-    let current = true;
-    // Lines that arrive while the log loads are part of the loaded log or follow it, so they wait until it is there.
-    let waiting: string[] | undefined = [];
     const append = (added: string[]) => setLines((shown) => [...shown, ...numbered(added)].slice(-MAX_LINES));
-    const stop = live.watchConsole(instance.id, (added) => (waiting ? waiting.push(...added) : append(added)));
-    const load = () => api.get<LogLines>(`${base}/logs`, { lines: 500 }).then(({ lines: log }) => {
-      if (current) {
+    let latest = 0;
+    // Lines that arrive while the log loads are part of the loaded log or follow it, so they wait until it is there.
+    let waiting: string[] | undefined;
+    const load = async () => {
+      const turn = ++latest;
+      const arrived: string[] = (waiting = []);
+      let log: string[] | undefined;
+      let problem: string | undefined;
+      try {
+        log = (await api.get<LogLines>(`${base}/logs`, { lines: 500 })).lines;
+      } catch (failure) {
+        problem = (failure as Error).message;
+      }
+      if (turn !== latest) {
+        return;
+      }
+      waiting = undefined;
+      setError(problem);
+      if (log) {
         const seen = new Set(log.slice(-50));
-        setLines(numbered([...log, ...(waiting ?? []).filter((l) => !seen.has(l))]));
-        setError(undefined);
+        setLines(numbered([...log, ...arrived.filter((l) => !seen.has(l))]));
+      } else {
+        append(arrived);
       }
-    }, (failure: Error) => {
-      if (current) {
-        setError(failure.message);
-        append(waiting ?? []);
-      }
-    }).finally(() => (waiting = undefined));
+    };
+    // Loaded at once to show something, and again when the stream runs, so that nothing written in between is missing.
     void load();
-    const reopened = live.onReopen(() => {
-      waiting = [];
-      void load();
+    const stop = live.watchConsole(instance.id, {
+      onLines: (added) => (waiting ? waiting.push(...added) : append(added)),
+      onStart: () => void load(),
     });
     return () => {
-      current = false;
+      latest = -1;
       stop();
-      reopened();
     };
   }, [base, instance.id]);
 

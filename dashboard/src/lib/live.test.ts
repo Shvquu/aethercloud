@@ -72,18 +72,21 @@ describe("live connection", () => {
   it("streams a console once for several viewers, and again after a reconnect", () => {
     live.start();
     sockets[0]!.connect();
-    const [first, second] = [vi.fn(), vi.fn()];
+    const [first, second] = [{ onLines: vi.fn(), onStart: vi.fn() }, { onLines: vi.fn(), onStart: vi.fn() }];
     const stopFirst = live.watchConsole("srv_1", first);
     const stopSecond = live.watchConsole("srv_1", second);
     const consoles = () => sockets.at(-1)!.sent.filter((m) => m.type === "console").map((m) => m.enabled);
     expect(consoles()).toEqual([true]);
     sockets[0]!.receive({ type: "ConsoleLines", at: "2026-01-01T00:00:00Z", data: { instanceId: "srv_1", lines: ["hello"] } });
-    expect(first).toHaveBeenCalledWith(["hello"]);
-    expect(second).toHaveBeenCalledWith(["hello"]);
+    expect(first.onLines).toHaveBeenCalledWith(["hello"]);
+    expect(second.onLines).toHaveBeenCalledWith(["hello"]);
     sockets[0]!.close();
     vi.advanceTimersByTime(1_000);
     sockets[1]!.connect();
     expect(consoles()).toEqual([true]);
+    expect(first.onStart).not.toHaveBeenCalled();
+    sockets[1]!.receive({ type: "console", instanceId: "srv_1", enabled: true });
+    expect(first.onStart).toHaveBeenCalledOnce();
     stopFirst();
     expect(consoles()).toEqual([true]);
     stopSecond();

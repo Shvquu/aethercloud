@@ -5,6 +5,7 @@ import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.RootLimits;
 import cloud.aether.api.model.RootRequest;
+import cloud.aether.cli.Main;
 import cloud.aether.cloudflare.FakeCloudflare;
 import cloud.aether.common.util.Json;
 import cloud.aether.controller.api.ControllerConfig;
@@ -20,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.context.ConfigurableApplicationContext;
 
+import java.io.PrintWriter;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -110,6 +114,15 @@ class CloudflareTest {
             aether.proxies().stop("Proxy-1").join();
             await(() -> cloudflare.records(ZONE).stream().anyMatch(r -> r.contains("proxy-3")) && cloudflare.records(ZONE).stream().noneMatch(r -> r.contains("proxy-1")));
             assertThat(cloudflare.records(ZONE)).hasSize(4);
+
+            // The command line reaches module endpoints too.
+            var out = new StringWriter();
+            var policy = Files.writeString(directory.resolve("dashboard.yml"), "zone: example.com\nname: panel.example.com\ntype: A\npurpose: DASHBOARD\nvalues: [203.0.113.9]\n");
+            int code = Main.run(Map.of("AETHER_URL", url, "AETHER_TOKEN", session), new StringReader(""), new PrintWriter(out), new PrintWriter(out),
+                "module", "call", "cloudflare", "post", "/records", policy.toString());
+            assertThat(code).as(out.toString()).isZero();
+            assertThat(out.toString()).contains("state: \"SYNCED\"");
+            assertThat(cloudflare.records(ZONE)).contains("A panel.example.com 203.0.113.9");
 
             // Every change is on record, by whom and why, and the token is nowhere to be found.
             var changes = aether.modules().call("cloudflare", "GET", "/changes", null).join();

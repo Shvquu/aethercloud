@@ -379,11 +379,12 @@ final class DnsSync {
         state.failures = 0;
         state.retryAt = Instant.MIN;
         var pending = settings.dryRun() ? plan.changes() : List.<Change>of();
-        var condition = !plan.conflicts().isEmpty() ? State.CONFLICT : !pending.isEmpty() ? State.PENDING : desired.hold() ? State.HOLDING : State.SYNCED;
+        var condition = !plan.conflicts().isEmpty() ? State.CONFLICT : !pending.isEmpty() ? State.PENDING
+            : desired.hold() || desired.records().isEmpty() ? State.HOLDING : State.SYNCED;
         var message = switch (condition) {
             case CONFLICT -> "Records that AETHER does not manage are in the way";
             case PENDING -> "Dry-run mode holds back " + pending.size() + (pending.size() == 1 ? " change" : " changes");
-            case HOLDING -> "Nothing healthy to publish; the last records stay in place";
+            case HOLDING -> desired.hold() ? "Nothing healthy to publish; the last records stay in place" : "Nothing healthy to publish, so the name has no records";
             default -> null;
         };
         update(policy, state, new Status(condition, message, plan.notes(), plan.conflicts(), state.applied, pending, Instant.now(), state.status.health()));
@@ -391,7 +392,7 @@ final class DnsSync {
         alert(policy, state, "dns-conflict", plan.conflicts().isEmpty() ? null : String.join("; ", plan.conflicts()));
         boolean empty = policy.isDynamic() && (desired.hold() || desired.records().isEmpty() || isFallback(policy, desired));
         alert(policy, state, "dns-empty", empty ? "Nothing healthy to publish for " + policy.name() + ". " + switch (policy.whenEmpty()) {
-            case KEEP -> "The last records stay in place";
+            case KEEP -> desired.hold() ? "The last records stay in place" : "It has no records yet";
             case REMOVE -> "The name has no records now";
             case FALLBACK -> "The fallback is published";
         } : null);

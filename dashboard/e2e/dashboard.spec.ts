@@ -229,6 +229,68 @@ test("creates an API token that works until it is revoked", async ({ page, playw
   await expect(page.getByRole("row", { name: /POST \/tokens/ }).first()).toContainText("backup script");
 });
 
+test("publishes the proxies in DNS and leaves other records alone", async ({ page }) => {
+  await page.goto("/cloudflare/");
+  const policies = page.getByRole("table", { name: "DNS policies" });
+
+  // A name that follows the proxies. Their ports are not the usual one, which SRV records can express.
+  await page.getByRole("button", { name: "Add policy" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("mc");
+  await expect(page.getByLabel("Proxy group")).toHaveValue("Proxy");
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await expect(page.getByRole("list", { name: "Changes" }).getByRole("listitem")).toHaveCount(4);
+  await page.getByRole("button", { name: "Save and apply" }).click();
+  await expect(page.getByText("The policy was created")).toBeVisible();
+  const network = policies.getByRole("row", { name: /mc\.example\.com/ });
+  await expect(network).toContainText("In sync");
+  await expect(network).toContainText("proxy-1.mc.example.com");
+  await network.getByRole("button", { name: /^mc\.example\.com/ }).click();
+  await expect(page.getByText("Cloudflare has exactly what the policy asks for")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // A name that somebody else uses: AETHER reports it and changes nothing until it is told to.
+  await page.getByRole("button", { name: "Add policy" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("play.example.com");
+  await page.getByLabel("Record type").selectOption("A");
+  await page.getByLabel("Fixed values").check();
+  await page.getByLabel("IPv4 addresses").fill("10.0.0.1");
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await expect(page.getByText(/private address/).first()).toBeVisible();
+  await page.getByLabel("IPv4 addresses").fill("203.0.113.10");
+  await page.getByRole("button", { name: "Review changes" }).click();
+  await expect(page.getByText(/not managed by AETHER/)).toBeVisible();
+  await page.getByRole("button", { name: "Save and apply" }).click();
+  const taken = policies.getByRole("row", { name: /play\.example\.com/ });
+  await expect(taken).toContainText("Conflict");
+  await taken.getByRole("button", { name: /Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Take over existing records" }).click();
+  await page.getByRole("button", { name: "Show the records" }).click();
+  await expect(page.getByRole("list", { name: "Changes" })).toContainText("198.51.100.7");
+  await page.getByRole("button", { name: "Take over", exact: true }).click();
+  await expect(taken).toContainText("In sync");
+  await expect(taken).toContainText("203.0.113.10");
+
+  await page.getByRole("tab", { name: "Zones" }).click();
+  await expect(page.getByRole("row", { name: /v=spf1/ })).toContainText("Not managed");
+  await expect(page.getByRole("row", { name: /_minecraft\._tcp\.mc/ }).first()).toContainText("AETHER policy");
+
+  // Spectrum forwards connections instead of publishing addresses.
+  await page.getByRole("tab", { name: "Spectrum" }).click();
+  await page.getByRole("button", { name: "Add application" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("edge");
+  await page.getByRole("button", { name: "Save and apply" }).click();
+  await expect(page.getByRole("row", { name: /edge\.example\.com:25565/ })).toContainText("203.0.113.10:");
+
+  await page.getByRole("tab", { name: "DNS policies" }).click();
+  await network.getByRole("button", { name: /Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(network).toHaveCount(0);
+  await page.getByRole("tab", { name: "Changes" }).click();
+  await expect(page.getByRole("row", { name: /_minecraft\._tcp\.mc/ }).first()).toContainText("Delete");
+  await expect(page.getByRole("row", { name: /play\.example\.com/ }).filter({ hasText: "Take over" })).toContainText("admin");
+});
+
 test("works on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
@@ -237,7 +299,7 @@ test("works on a phone", async ({ page }) => {
   await page.getByRole("link", { name: "Servers" }).click();
   await expect(page.getByRole("heading", { name: "Servers" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Proxies" })).toBeHidden();
-  for (const path of ["/", "/servers/", "/roots/", "/groups/", "/map/", "/monitoring/", "/settings/", "/audit/"]) {
+  for (const path of ["/", "/servers/", "/roots/", "/groups/", "/map/", "/monitoring/", "/settings/", "/audit/", "/cloudflare/"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForLoadState("networkidle").catch(() => {});

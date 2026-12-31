@@ -71,7 +71,7 @@ final class Targets {
         if (!records.isEmpty()) {
             return desired(records, false, notes);
         }
-        notes.add(policy.proxyGroup() == null ? "None of the values accepts connections" : "No proxy of " + policy.proxyGroup() + " can take players");
+        notes.add(policy.proxyGroup() == null ? "None of the values accepts connections" : "The group " + policy.proxyGroup() + " has no proxy to publish");
         return switch (policy.whenEmpty()) {
             case KEEP -> desired(List.of(), !applied.isEmpty(), notes);
             case REMOVE -> desired(List.of(), false, notes);

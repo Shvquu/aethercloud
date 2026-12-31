@@ -2,7 +2,13 @@ import type { CloudEvent, LogLines } from "./types";
 
 export type LiveStatus = "connecting" | "live" | "offline";
 type EventListener = (event: CloudEvent) => void;
-type ConsoleListener = (lines: string[]) => void;
+
+interface ConsoleListener {
+  /** New output. */
+  onLines: (lines: string[]) => void;
+  /** The stream has begun, also again after an interruption. What was written before has to be read from the log. */
+  onStart: () => void;
+}
 
 const FIRST_RETRY = 1_000;
 const MAX_RETRY = 20_000;
@@ -112,7 +118,12 @@ export class LiveConnection {
     const event = JSON.parse(text) as CloudEvent;
     if (event.type === "ConsoleLines") {
       const data = event.data as LogLines;
-      this.consoles.get(data.instanceId)?.forEach((listener) => listener(data.lines));
+      this.consoles.get(data.instanceId)?.forEach((listener) => listener.onLines(data.lines));
+    } else if (event.type === "console") {
+      const answer = event as unknown as { instanceId: string; enabled: boolean };
+      if (answer.enabled) {
+        this.consoles.get(answer.instanceId)?.forEach((listener) => listener.onStart());
+      }
     } else if (event.at) {
       this.events.forEach((listener) => listener(event));
     }

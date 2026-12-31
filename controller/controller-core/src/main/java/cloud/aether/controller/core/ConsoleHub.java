@@ -19,7 +19,12 @@ public final class ConsoleHub {
     }
 
     public AutoCloseable watch(Instance instance, Consumer<List<String>> viewer) {
-        viewers.computeIfAbsent(instance.id(), id -> new CopyOnWriteArrayList<>()).add(viewer);
+        // Added inside of compute: a list that becomes empty at the same moment is dropped by the last viewer.
+        viewers.compute(instance.id(), (id, list) -> {
+            var all = list == null ? new CopyOnWriteArrayList<Consumer<List<String>>>() : list;
+            all.add(viewer);
+            return all;
+        });
         toggle(instance, true);
         return () -> {
             var empty = new boolean[1];

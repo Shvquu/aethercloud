@@ -288,7 +288,8 @@ public final class Main implements Runnable {
                 cli.out.error(known.getMessage());
                 return known.exitCode();
             }
-            cli.out.error(e.getMessage() == null ? e.toString() : e.getMessage());
+            cli.out.error(e instanceof java.nio.file.NoSuchFileException ? "File not found: " + e.getMessage()
+                : e.getMessage() == null ? e.toString() : e.getMessage());
             if (cli.out.verbose) {
                 e.printStackTrace(err);
             }

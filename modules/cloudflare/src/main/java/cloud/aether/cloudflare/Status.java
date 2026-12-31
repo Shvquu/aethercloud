@@ -20,7 +20,7 @@ record Status(State state, String message, List<String> notes, List<String> conf
         PENDING,
         /** Records of somebody else are in the way. */
         CONFLICT,
-        /** Nothing healthy to publish; the last records stay in place. */
+        /** Nothing healthy to publish. Depending on the policy, the last records stay in place or there are none. */
         HOLDING,
         ERROR,
         PAUSED,

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Boxes, Cpu, FileStack, KeyRound, LayoutDashboard, LogOut, Map, Menu as MenuIcon, Moon, Network, ScrollText, Server, Settings, Sun, UserRound, Users,
+  Activity, Boxes, Cloud, Cpu, FileStack, KeyRound, LayoutDashboard, LogOut, Map, Menu as MenuIcon, Moon, Network, ScrollText, Server, Settings, Sun, UserRound, Users,
   UsersRound, Waypoints, Wifi, WifiOff, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -49,6 +49,7 @@ const NAVIGATION: { title?: string; items: Item[] }[] = [
       { href: "/roots/", label: "Roots", icon: Cpu, permission: "roots.read" },
       { href: "/nodes/", label: "Nodes", icon: Network, permission: "roots.read" },
       { href: "/monitoring/", label: "Monitoring", icon: Activity, permission: "monitoring.read" },
+      { href: "/cloudflare/", label: "Cloudflare", icon: Cloud, permission: "modules.cloudflare.read" },
     ],
   },
   {
