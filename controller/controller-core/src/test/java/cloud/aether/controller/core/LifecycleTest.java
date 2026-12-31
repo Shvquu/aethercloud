@@ -411,9 +411,9 @@ class LifecycleTest {
         core.groups().update(InstanceKind.SERVER, group, Json.read(tree.put("persistent", persistent).toString(), GroupSpec.class), confirmed);
     }
 
-    private NodeMessages.StartInstance lastStart() {
-        return nodes.received.stream().filter(NodeMessages.StartInstance.class::isInstance).map(NodeMessages.StartInstance.class::cast)
-            .reduce((first, second) -> second).orElseThrow();
+    /** A copy, because workers may add to the list at the same time. */
+    private List<Object> received() {
+        return List.copyOf(nodes.received);
     }
 
     @Test
@@ -424,10 +424,10 @@ class LifecycleTest {
         eventuallyRunning("Survival", 1);
         var before = only("Survival");
         setPersistent("Survival", true, false);
-        assertThat(nodes.received).contains(new NodeMessages.KeepFiles(before.id()));
+        assertThat(received()).contains(new NodeMessages.KeepFiles(before.id()));
         assertThat(only("Survival")).isEqualTo(before.withPersistence(true, true));
         core.instances().restart(before);
-        eventually(() -> nodes.received.stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
+        eventually(() -> received().stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
         eventuallyRunning("Survival", 1);
         assertThat(lastStart().persistent()).isTrue();
         assertThat(only("Survival").id()).isEqualTo(before.id());
@@ -457,8 +457,8 @@ class LifecycleTest {
         assertThat(only("Survival").persistent()).as("nobody has told the node yet").isFalse();
         nodes.received.clear();
         nodes.connect(a);
-        eventually(() -> nodes.received.stream().anyMatch(NodeMessages.StartInstance.class::isInstance));
-        var order = nodes.received.stream().map(Object::getClass).toList();
+        eventually(() -> received().stream().anyMatch(NodeMessages.StartInstance.class::isInstance));
+        var order = received().stream().map(Object::getClass).toList();
         assertThat(order.indexOf(NodeMessages.KeepFiles.class)).isNotNegative().isLessThan(order.indexOf(NodeMessages.StopInstance.class));
         assertThat(lastStart().persistent()).isTrue();
     }
@@ -505,14 +505,14 @@ class LifecycleTest {
 
         nodes.received.clear();
         core.instances().restart(server);
-        eventually(() -> nodes.received.stream().anyMatch(NodeMessages.StartInstance.class::isInstance));
-        var order = nodes.received.stream().map(Object::getClass).toList();
-        assertThat(nodes.received).contains(new NodeMessages.SetFilesAside(server.id(), server.name()));
+        eventually(() -> received().stream().anyMatch(NodeMessages.StartInstance.class::isInstance));
+        var order = received().stream().map(Object::getClass).toList();
+        assertThat(received()).contains(new NodeMessages.SetFilesAside(server.id(), server.name()));
         assertThat(order.indexOf(NodeMessages.SetFilesAside.class)).isLessThan(order.indexOf(NodeMessages.StartInstance.class));
         assertThat(lastStart().persistent()).isFalse();
         eventuallyRunning("Survival", 1);
         assertThat(only("Survival").persistent()).isFalse();
-        assertThat(nodes.received).noneMatch(NodeMessages.DeleteInstance.class::isInstance);
+        assertThat(received()).noneMatch(NodeMessages.DeleteInstance.class::isInstance);
     }
 
     @Test
@@ -525,9 +525,9 @@ class LifecycleTest {
         tick();
         setPersistent("Survival", true, false);
         core.instances().restart(server);
-        eventually(() -> nodes.received.stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
+        eventually(() -> received().stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
         assertThat(lastStart().persistent()).isTrue();
-        assertThat(nodes.received).noneMatch(NodeMessages.SetFilesAside.class::isInstance);
+        assertThat(received()).noneMatch(NodeMessages.SetFilesAside.class::isInstance);
     }
 
     @Test
@@ -561,7 +561,7 @@ class LifecycleTest {
         setPersistent("Survival", true, false);
         nodes.connect(a);
         core.instances().restart(only("Survival"));
-        eventually(() -> nodes.received.stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
+        eventually(() -> received().stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
         assertThat(lastStart().persistent()).isTrue();
         // The other direction waits for the upgrade, and says so.
         setPersistent("Survival", false, true);

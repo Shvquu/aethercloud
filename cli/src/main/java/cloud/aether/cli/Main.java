@@ -254,6 +254,24 @@ public final class Main implements Runnable {
         return findings.stream().anyMatch(f -> f.severity() == cloud.aether.api.model.AlertView.Severity.CRITICAL) ? CliException.FAILED : 0;
     }
 
+    @Command(description = "Download the newest release and upgrade this machine to it. Needs root, for example with sudo")
+    public int update(@Option(names = "--check", description = "Only show whether there is a newer release") boolean check,
+                      @Option(names = "--to", paramLabel = "VERSION", description = "Install this release instead of the newest one") String version,
+                      @Option(names = "--no-backup", description = "Do not save a backup of the controller first") boolean noBackup)
+        throws java.io.IOException, InterruptedException {
+        var arguments = new java.util.ArrayList<String>();
+        if (check) {
+            arguments.add("--check");
+        }
+        if (version != null) {
+            arguments.addAll(List.of("--to", version));
+        }
+        if (noBackup) {
+            arguments.add("--no-backup");
+        }
+        return Update.run(Update.script(), arguments);
+    }
+
     @Command(description = "Print the completion script for bash and zsh, for example: source <(aether completion)")
     public void completion() {
         cli.out.raw(AutoComplete.bash("aether", spec.commandLine()));

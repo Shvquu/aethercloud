@@ -5,6 +5,7 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 ## Unreleased
 
 - **One command** installs everything on Debian or Ubuntu: `curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash`. It works with release 1.0.0, too.
+- **Updates with one command**: `sudo aether update` on the controller and `sudo aether-node update` on root servers download the newest release, check it and install it. Release 1.0.0 needs `upgrade.sh` of the new release once more.
 - **Persistence can be switched** while a group has servers. Switched on, running servers keep the files they have. Switched off, their files are moved to `discarded` on the root before the next start, never deleted. Upgrade the node agents to use it.
 
 ## 1.0.0 (31 December 2026)

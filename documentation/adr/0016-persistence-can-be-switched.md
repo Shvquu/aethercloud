@@ -1,4 +1,4 @@
-# 15. Persistence can be switched while servers exist
+# 16. Persistence can be switched while servers exist
 
 Status: accepted, December 2026. Adds to [11](0011-persistent-servers-stay.md), which stays valid.
 

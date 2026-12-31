@@ -31,11 +31,13 @@ activate_release node "$bundle"
 if ! systemctl is-active --quiet aether-node; then
     install -m 0644 "$bundle/systemd/aether-node.service" /etc/systemd/system/aether-node.service
     systemctl daemon-reload
+    install_node_command
     say "Upgraded. The agent was not running and has not been started"
     exit 0
 fi
 restart
 if stable; then
+    install_node_command
     remove_old_releases node
     say "The agent runs version $(cat "$AETHER_HOME/node/VERSION"). Servers get the new AETHER plugins with their next start"
     exit 0
