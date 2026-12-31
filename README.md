@@ -15,7 +15,7 @@ with the proxies, adds more when players come, and replaces them when a machine 
 - **Many machines, one network.** Every root server runs a small agent. Servers find a place by memory, processor, region and your own rules.
 - **Several proxies on several machines.** All are equal. Players are handed over when one stops, and DNS at Cloudflare follows if you like.
 - **Players do not notice.** The controller and the agents can restart or be upgraded while servers and proxies run on.
-- **Scaling** by players and load, **templates** with versions and rolling updates, **persistent servers** whose worlds are never replaced.
+- **Scaling** by players and load, **templates** with versions and rolling updates, **persistent servers** whose worlds are never replaced, with backups on a schedule.
 - **Dashboard, command line, REST API, WebSocket, Java SDK**, and APIs for your plugins and modules.
 - **Safe by default**: encrypted connections, keys instead of passwords between machines, roles, tokens with limits, and an audit log.
 

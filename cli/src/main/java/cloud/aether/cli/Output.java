@@ -176,7 +176,7 @@ final class Output {
         }
         var name = state.toString();
         return switch (name) {
-            case "RUNNING", "ONLINE", "ENABLED", "UP", "COMPLETED" -> style(name, Style.GREEN);
+            case "RUNNING", "ONLINE", "ENABLED", "UP", "COMPLETED", "READY" -> style(name, Style.GREEN);
             case "CRASHED", "LOST", "UNREACHABLE", "FAILED", "DOWN", "CRITICAL" -> style(name, Style.RED);
             case "STOPPED", "DISABLED", "INSTALLED", "INFO" -> style(name, Style.DIM);
             default -> style(name, Style.YELLOW);

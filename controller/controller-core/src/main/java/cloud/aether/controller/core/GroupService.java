@@ -134,7 +134,7 @@ public final class GroupService {
             groups.update(new GroupSpec(group.name(), group.type(), group.minecraftVersion(), group.build(), group.description(), 0, group.maxServers(),
                 group.memory(), group.resources(), ScalingSpec.defaults(), group.placement(), group.recovery(), group.routing(), group.templates(), false,
                 group.persistent(), true, group.priority(), group.ports(), group.jvmArgs(), group.properties(), group.variables(),
-                group.startupTimeoutSeconds(), group.stopTimeoutSeconds()));
+                group.startupTimeoutSeconds(), group.stopTimeoutSeconds(), group.backup()));
             removeInstances(group);
         }
         groups.delete(group.name());

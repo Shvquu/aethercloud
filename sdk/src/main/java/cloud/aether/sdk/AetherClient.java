@@ -152,6 +152,10 @@ public final class AetherClient implements AutoCloseable {
         return new Players(transport);
     }
 
+    public Backups backups() {
+        return new Backups(transport);
+    }
+
     public Monitoring monitoring() {
         return new Monitoring(transport);
     }

@@ -296,19 +296,23 @@ controller by its identity and reconnect by themselves. Changes that were made a
 restored controller does not know. The files of ordinary ones are deleted. Files of persistent ones are kept on the root server in
 `/var/lib/aether-node/discarded/<name>-<id>`; create a server with `--no-start` and copy them into its directory to use them again.
 
-**Files of persistent servers** are on their root server, below `/var/lib/aether-node/instances/<id>`; `aether server info NAME` shows the
-id. AETHER does not copy them elsewhere. Use the backup program of your choice, and run `save-off` and `save-all flush` on a server
-before, `save-on` after it:
+**Persistent servers** are backed up by their nodes, by hand or on a schedule, see
+[Backups of persistent servers](NODE.md#backups-of-persistent-servers). They lie on the same machine unless you
+[choose another directory](NODE.md#keep-backups-on-another-machine).
+
+To move a persistent server to another machine, let both nodes use the same backups directory. Then create a server on the new root and
+restore the backup to it:
 
 ```sh
-aether server command Survival-1 save-off
-aether server command Survival-1 save-all flush
-sudo tar -czf survival-1.tar.gz -C /var/lib/aether-node/instances <id>
-aether server command Survival-1 save-on
+aether server stop Survival-1
+aether backup create Survival-1
+aether server create Survival --root eu-2 --no-start
+aether backup restore <id> --to Survival-2
+aether server start Survival-2
 ```
 
-To move a persistent server to another machine, stop it, create one in the same group on the new root with `--no-start`, copy the files
-into its directory with the owner `aether-node`, start it, and delete the old one.
+Without a common directory, copy the files by hand from `/var/lib/aether-node/instances/<id>` to the directory of the new server, with the owner
+`aether-node`; `aether server info NAME` shows the id. Delete the old server when the new one is as it should be.
 
 **A root server that is lost for good**: servers of ordinary groups are replaced on other roots by themselves. Remove the root with
 `aether root delete NAME --force`. For a machine that was reinstalled, `aether root enroll NAME` prints a new join command.

@@ -28,10 +28,11 @@ public final class NodeEvents {
     private final Settings settings;
     private final NodeGateway nodes;
     private final EventBus events;
+    private final BackupService backups;
 
     public NodeEvents(RootRepository roots, InstanceRepository instances, ClusterState state, ClusterView view, InstanceService service,
                       PlayerService players, TemplateService templates, BackendDirectory backends, ConsoleHub consoles, Settings settings,
-                      NodeGateway nodes, EventBus events) {
+                      NodeGateway nodes, EventBus events, BackupService backups) {
         this.roots = roots;
         this.instances = instances;
         this.state = state;
@@ -44,6 +45,7 @@ public final class NodeEvents {
         this.settings = settings;
         this.nodes = nodes;
         this.events = events;
+        this.backups = backups;
     }
 
     public Handshake.NodeSettings settings() {
@@ -59,6 +61,7 @@ public final class NodeEvents {
         LOG.info("Node {} is connected from {} with {} instances", root.name(), remoteAddress, snapshot.instances().size());
         events.publish(EventTypes.NODE_CONNECTED, Permissions.ROOTS_READ, view.root(root.id()));
         instances.findByRoot(root.id()).forEach(consoles::refresh);
+        backups.synchronizeSoon(root);
         return new Handshake.SnapshotResult(discard);
     }
 
@@ -79,6 +82,14 @@ public final class NodeEvents {
         if (report.state() == InstanceState.STARTING) {
             instances.find(report.instanceId()).ifPresent(consoles::refresh);
         }
+    }
+
+    public void onBackupFinished(Root root, NodeMessages.BackupFinished event) {
+        backups.onFinished(root, event);
+    }
+
+    public void onBackupRestored(Root root, NodeMessages.BackupRestored event) {
+        backups.onRestored(root, event);
     }
 
     public void onOutput(Root root, NodeMessages.InstanceOutput output) {

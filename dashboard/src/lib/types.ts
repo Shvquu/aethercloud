@@ -89,6 +89,29 @@ export interface CrashReport {
   at: string;
 }
 
+export interface Backup {
+  id: string;
+  state: "RUNNING" | "READY" | "FAILED" | "RESTORING";
+  reason: "MANUAL" | "SCHEDULED" | "BEFORE_RESTORE";
+  note?: string;
+  instanceId: string;
+  instanceName: string;
+  kind: InstanceKind;
+  group: string;
+  version?: string;
+  rootId: string;
+  rootName: string;
+  sizeBytes: number;
+  dataBytes: number;
+  files: number;
+  warnings: string[];
+  error?: string;
+  createdAt: string;
+  finishedAt?: string;
+  restoringTo?: string;
+  restoredAt?: string;
+}
+
 export interface FileEntry {
   path: string;
   directory: boolean;
@@ -232,6 +255,8 @@ export interface Group {
   variables: Record<string, string>;
   startupTimeoutSeconds?: number;
   stopTimeoutSeconds?: number;
+  /** Missing on controllers before 1.1. */
+  backup?: { intervalHours: number; time: string; keep: number; exclude: string[] };
 }
 
 export interface TemplateVersion {

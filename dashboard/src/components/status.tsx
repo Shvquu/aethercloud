@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, CircleDashed, CirclePause, CircleX, Info, LoaderCircle, TriangleAlert, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { label } from "@/lib/format";
-import type { InstanceState, NodeStatus, RootState, Severity } from "@/lib/types";
+import type { Backup, InstanceState, NodeStatus, RootState, Severity } from "@/lib/types";
 import { Badge, type Tone } from "./ui/badge";
 
 const icon = {
@@ -31,6 +31,18 @@ export function InstanceBadge({ state, maintenance }: { state: InstanceState; ma
       {maintenance && <Badge tone="warn" icon={<Wrench aria-hidden />}>Maintenance</Badge>}
     </span>
   );
+}
+
+const BACKUP: Record<Backup["state"], [Tone, ReactNode]> = {
+  RUNNING: ["busy", icon.busy],
+  READY: ["good", icon.good],
+  FAILED: ["bad", icon.bad],
+  RESTORING: ["busy", icon.busy],
+};
+
+export function BackupBadge({ state }: { state: Backup["state"] }) {
+  const [tone, symbol] = BACKUP[state];
+  return <Badge tone={tone} icon={symbol}>{label(state)}</Badge>;
 }
 
 const NODE: Record<NodeStatus, [Tone, ReactNode]> = {

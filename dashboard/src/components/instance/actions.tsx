@@ -41,7 +41,7 @@ export function InstanceActions({ instance, full, onDeleted }: { instance: Insta
   });
   const remove = () => confirm({
     title: `Delete ${instance.name}?`,
-    text: `${players > 0 ? `${players} players are moved away. ` : ""}Its files are deleted from the node, including worlds. This cannot be undone.`,
+    text: `${players > 0 ? `${players} players are moved away. ` : ""}Its files are deleted from the node, including worlds. This cannot be undone.${instance.persistent ? " Its backups stay." : ""}`,
     action: "Delete",
     confirm: async () => {
       const done = await change(() => api.delete(base), `${instance.name} is being deleted`);

@@ -19,13 +19,14 @@ import java.util.function.Consumer;
  * @param persistent instances keep their directory and stay on their root
  * @param properties additional {@code server.properties} entries
  * @param variables  template variables, available to files as {@code ${name}}
+ * @param backup     backups of persistent instances
  */
 public record GroupSpec(String name, SoftwareType type, String minecraftVersion, Integer build, String description,
                         int minServers, int maxServers, Memory memory, Resources resources, ScalingSpec scaling,
                         PlacementSpec placement, RecoverySpec recovery, RoutingSpec routing, List<String> templates,
                         Boolean autoStart, boolean persistent, boolean maintenance, int priority, Ports ports,
                         List<String> jvmArgs, Map<String, String> properties, Map<String, String> variables,
-                        Integer startupTimeoutSeconds, Integer stopTimeoutSeconds) implements Validatable {
+                        Integer startupTimeoutSeconds, Integer stopTimeoutSeconds, BackupSpec backup) implements Validatable {
 
     /** Heap size in MiB. */
     public record Memory(int min, int max) {
@@ -66,6 +67,16 @@ public record GroupSpec(String name, SoftwareType type, String minecraftVersion,
         variables = variables == null ? Map.of() : Map.copyOf(variables);
         startupTimeoutSeconds = startupTimeoutSeconds == null ? 180 : startupTimeoutSeconds;
         stopTimeoutSeconds = stopTimeoutSeconds == null ? 45 : stopTimeoutSeconds;
+        backup = backup == null ? BackupSpec.defaults() : backup;
+    }
+
+    /** The definition as of version 1.0, without backups. */
+    public GroupSpec(String name, SoftwareType type, String minecraftVersion, Integer build, String description, int minServers, int maxServers, Memory memory,
+                     Resources resources, ScalingSpec scaling, PlacementSpec placement, RecoverySpec recovery, RoutingSpec routing, List<String> templates,
+                     Boolean autoStart, boolean persistent, boolean maintenance, int priority, Ports ports, List<String> jvmArgs, Map<String, String> properties,
+                     Map<String, String> variables, Integer startupTimeoutSeconds, Integer stopTimeoutSeconds) {
+        this(name, type, minecraftVersion, build, description, minServers, maxServers, memory, resources, scaling, placement, recovery, routing, templates,
+            autoStart, persistent, maintenance, priority, ports, jvmArgs, properties, variables, startupTimeoutSeconds, stopTimeoutSeconds, null);
     }
 
     /** Heap plus room for metaspace, thread stacks and direct buffers. */
@@ -97,7 +108,7 @@ public record GroupSpec(String name, SoftwareType type, String minecraftVersion,
     private GroupSpec copy(ScalingSpec newScaling, boolean newMaintenance) {
         return new GroupSpec(name, type, minecraftVersion, build, description, minServers, maxServers, memory, resources, newScaling,
             placement, recovery, routing, templates, autoStart, persistent, newMaintenance, priority, ports, jvmArgs, properties,
-            variables, startupTimeoutSeconds, stopTimeoutSeconds);
+            variables, startupTimeoutSeconds, stopTimeoutSeconds, backup);
     }
 
     @Override
@@ -149,7 +160,11 @@ public record GroupSpec(String name, SoftwareType type, String minecraftVersion,
         if (persistent && (scaling.enabled() || scaling.manualCount() != null)) {
             problems.accept("persistent groups cannot be scaled automatically because that would create and delete data");
         }
+        if (!persistent && backup.intervalHours() > 0) {
+            problems.accept("only persistent groups can have automatic backups, because the files of other servers are reset at each start");
+        }
         scaling.validate(problems);
+        backup.validate(problems);
     }
 
     private void validateVersion(Consumer<String> problems) {

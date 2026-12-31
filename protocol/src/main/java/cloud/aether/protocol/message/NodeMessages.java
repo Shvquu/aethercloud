@@ -1,7 +1,9 @@
 package cloud.aether.protocol.message;
 
+import cloud.aether.api.model.BackupView;
 import cloud.aether.api.model.FileContent;
 import cloud.aether.api.model.FileEntry;
+import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.InstanceStats;
 import cloud.aether.api.model.ResourceUsage;
@@ -75,6 +77,35 @@ public final class NodeMessages {
     /** A plugin message for other instances, relayed by the controller. */
     @Name("cloud.message")
     public record CloudMessage(String sourceInstance, String channel, String targetGroup, String targetInstance, JsonNode payload) {
+    }
+
+    /**
+     * What a node knows about a finished backup. The same is stored next to the archive, so that the list of backups can be rebuilt from the files.
+     *
+     * @param node      name of the root that made it
+     * @param size      bytes of the archive
+     * @param data      bytes of the files in it
+     * @param sha256    digest of the archive
+     * @param exclude   patterns of files that were left out
+     */
+    public record BackupFile(String id, String instanceId, String name, InstanceKind kind, String group, String version, String node,
+                             BackupView.Reason reason, String note,
+                             List<String> exclude, Instant createdAt, Instant finishedAt, long size, long data, int files, String sha256, List<String> warnings) {
+    }
+
+    /**
+     * Reliable event: a backup is finished.
+     *
+     * @param file  null if it failed
+     * @param error why it failed; null without a file if the instance has no files yet
+     */
+    @Name("backup.finished")
+    public record BackupFinished(String backupId, BackupFile file, String error) {
+    }
+
+    /** Reliable event: the files of a backup are in place, or {@code error} tells why not. The files from before are untouched after an error. */
+    @Name("backup.restored")
+    public record BackupRestored(String backupId, String instanceId, String error) {
     }
 
     // ---- controller to node -------------------------------------------------------------------------------------
@@ -163,6 +194,36 @@ public final class NodeMessages {
 
     @Name("files.write")
     public record WriteFile(String instanceId, FileContent file) {
+    }
+
+    /** Makes a backup in the background. The answer means that it was accepted; {@link BackupFinished} follows. */
+    @Name("backup.create")
+    public record CreateBackup(String backupId, String instanceId, String name, InstanceKind kind, String group, String version,
+                               BackupView.Reason reason, String note,
+                               List<String> exclude) {
+    }
+
+    /**
+     * Replaces the files of a stopped instance in the background; {@link BackupRestored} follows.
+     *
+     * @param sourceInstanceId instance the backup was made of
+     * @param before           backup of the current files to make first, or null
+     */
+    @Name("backup.restore")
+    public record RestoreBackup(String backupId, String sourceInstanceId, String instanceId, CreateBackup before) {
+    }
+
+    @Name("backup.delete")
+    public record DeleteBackup(String backupId, String instanceId) {
+    }
+
+    @Name("backup.list")
+    public record ListBackups() {
+    }
+
+    /** @param active ids of backups that are being made or restored */
+    @Name("backup.listing")
+    public record BackupListing(List<BackupFile> files, List<String> active) {
     }
 
     /** Restarts the agent process; managed servers keep running. */

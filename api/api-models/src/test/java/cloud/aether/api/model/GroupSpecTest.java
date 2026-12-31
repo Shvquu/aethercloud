@@ -47,6 +47,14 @@ class GroupSpecTest {
     }
 
     @Test
+    void backupsAreOffUnlessPersistentGroupsAskForThem() {
+        assertThat(Json.read("{\"name\":\"A\",\"minecraftVersion\":\"26.3\"}", GroupSpec.class).backup()).isEqualTo(new BackupSpec(0, "04:00", 7, BackupSpec.REGENERATED));
+        assertThat(problems("group: {name: A, minecraft-version: '26.3', persistent: true, backup: {interval-hours: 24, time: '23:30', keep: 3, exclude: []}}")).isEmpty();
+        assertThat(problems("group: {name: A, minecraft-version: '26.3', backup: {interval-hours: 24}}")).singleElement().asString().contains("only persistent groups");
+        assertThat(problems("group: {name: A, minecraft-version: '26.3', persistent: true, backup: {interval-hours: -1, time: '24:00', keep: 0, exclude: ['[']}}")).hasSize(4);
+    }
+
+    @Test
     void survivesAJsonRoundTrip() {
         var spec = Json.read("{\"name\":\"Proxy\",\"type\":\"VELOCITY\",\"minServers\":1}", GroupSpec.class);
         assertThat(spec.kind()).isEqualTo(InstanceKind.PROXY);

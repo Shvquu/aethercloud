@@ -25,7 +25,7 @@ under *Next development tasks*.
 | Area | |
 | --- | --- |
 | Roots | Any number, joined with a token that works once; limits, tags, regions, root groups; maintenance, drain, disable |
-| Servers | Paper, Purpur and own jars; dynamic and persistent, and a group can change between both; console, files, crash reports, metrics |
+| Servers | Paper, Purpur and own jars; dynamic and persistent, and a group can change between both; backups with schedule and restore; console, files, crash reports, metrics |
 | Proxies | Velocity groups on several roots, routing, fallback, forced hosts, transfer before a planned stop, directory for load balancers |
 | Scaling and recovery | By players and processor, cooldown, manual override; restart after crashes; replacement when a root fails |
 | Templates | Versions, inheritance, placeholders, rolling update with automatic return, central, local or from HTTPS |
@@ -36,7 +36,7 @@ under *Next development tasks*.
 
 ## Missing features
 
-- Files of persistent servers are not backed up by AETHER, and not moved to other roots. [INSTALLATION.md](documentation/INSTALLATION.md#backup-and-recovery) describes both by hand.
+- Backups of persistent servers are full copies in a directory of the node; there is no upload to S3 or similar storage. Moving a server to another root takes [some steps by hand](documentation/INSTALLATION.md#backup-and-recovery).
 - Servers on one root are not separated from each other by the system, see [SECURITY.md](documentation/SECURITY.md#servers-and-plugins). `cpu-limit` is what Java is told, not a hard limit.
 - Folia runs only as a server jar of your own; there is no type for it.
 - Modules are loaded when the controller starts; there is no installation through the dashboard.
@@ -59,9 +59,10 @@ None at the moment.
 | Libraries used from a Gradle and a Maven project | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |
 | Load: 50 roots, 1,500 servers, 15,000 players, simulated | [results](documentation/CONTROLLER.md#size) |
-| **Not tested yet** | Real Purpur servers; players who move between real Paper servers; the real Cloudflare API, only an imitation of it |
+| **Not tested yet** | Backups of real Paper servers; real Purpur servers; players who move between real Paper servers; the real Cloudflare API, only an imitation of it |
 
 ## Next development tasks
 
 1. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
-2. After that: backups of persistent servers, separation of servers on one root, a type for Folia.
+2. Try a backup on a real Paper server with a large world; so far only imitations of servers were used.
+3. After that: separation of servers on one root, a type for Folia.

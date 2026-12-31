@@ -96,6 +96,8 @@ The services read `/etc/aether/controller.env` and `/etc/aether/node.env`. These
 | `java-homes` | `[]` | Java installations outside of `/usr/lib/jvm` and `/opt/java`. The agent picks the oldest one that a Minecraft version supports |
 | `stop-servers-on-shutdown` | `false` | `true` stops servers together with the agent. Containers need it. On a normal machine, servers keep running while the agent restarts, and are stopped properly when the machine shuts down |
 | `console-max-mb` | `32` | A larger console file is replaced by a new one |
+| `backups-directory` | `backups` in the data directory | [Backups of persistent servers](NODE.md#backups-of-persistent-servers). A directory you name has to exist, and the service [needs access to it](NODE.md#keep-backups-on-another-machine) |
+| `backup-min-free-mb` | `2048` | A backup or restore is given up before less space than this is left |
 | `software.paper-api` | `https://fill.papermc.io/v3` | Downloads of Paper and Velocity |
 | `software.purpur-api` | `https://api.purpurmc.org/v2` | Downloads of Purpur |
 | `software.contact` | none | Your web address or e-mail. PaperMC asks programs that download from it to send one |
@@ -172,6 +174,10 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `templates` | `[]` | Names; files of later ones win |
 | `auto-start` | `true` | `false`: `min-servers` are created but not started |
 | `persistent` | `false` | Servers keep their files and stay on their root. Scaling is not possible then. [Can be changed](NODE.md#persistent-servers) while servers exist |
+| `backup.interval-hours` | `0` | Hours between automatic [backups](NODE.md#backups-of-persistent-servers) of persistent servers, at most 744; 0 for none |
+| `backup.time` | `04:00` | Time of day from which the hours are counted, in the time zone of the controller |
+| `backup.keep` | `7` | Backups of each server to keep, besides those made by hand |
+| `backup.exclude` | `cache/**`, `libraries/**`, `versions/**`, `logs/**` | Files that are left out of backups, as patterns from the directory of the server |
 | `maintenance` | `false` | Only players with `aether.maintenance.bypass` may join |
 | `priority` | `0` | When there is not enough room, groups with higher values come first |
 | `ports.start`, `ports.end` | range of the root | |

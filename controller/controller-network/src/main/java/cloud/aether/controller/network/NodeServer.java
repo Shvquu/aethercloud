@@ -165,6 +165,8 @@ public final class NodeServer implements NodeGateway, AutoCloseable {
         event(dispatcher, NodeMessages.PlayerEvent.class, (r, m) -> events.onPlayer(r, m));
         event(dispatcher, NodeMessages.PlayerSnapshot.class, (r, m) -> events.onPlayers(r, m));
         event(dispatcher, NodeMessages.CloudMessage.class, (r, m) -> events.onCloudMessage(r, m));
+        event(dispatcher, NodeMessages.BackupFinished.class, (r, m) -> events.onBackupFinished(r, m));
+        event(dispatcher, NodeMessages.BackupRestored.class, (r, m) -> events.onBackupRestored(r, m));
         event(dispatcher, Backends.Resync.class, (r, m) -> events.onBackendsResync(r));
         return dispatcher;
     }

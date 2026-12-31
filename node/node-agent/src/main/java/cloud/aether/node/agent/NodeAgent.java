@@ -33,6 +33,7 @@ public final class NodeAgent implements AutoCloseable {
     private final NodeConfig config;
     private final MachineMonitor monitor;
     private final InstanceManager instances;
+    private final BackupManager backups;
     private final LinkServer links;
     private final ControllerLink controller;
     private final Backends.View backends = new Backends.View();
@@ -63,6 +64,7 @@ public final class NodeAgent implements AutoCloseable {
                     controller().sendDroppable(output);
                 }
             });
+        backups = new BackupManager(config, identity.name(), instances, event -> controller().publish(event));
         links = new LinkServer(new Plugins(), options, config.data().resolve("link-port"));
         instances.useLink(links);
         controller = new ControllerLink(identity, config.controllers(), config.data().resolve("controller-epoch"), options, new Controller());
@@ -75,6 +77,7 @@ public final class NodeAgent implements AutoCloseable {
     public void start() throws IOException {
         links.start();
         instances.adopt();
+        backups.recover();
         controller.start();
         LOG.info("Node agent is running; data directory {}", config.data());
     }
@@ -167,6 +170,10 @@ public final class NodeAgent implements AutoCloseable {
                 .onRequest(NodeMessages.ListFiles.class, (c, m) -> new NodeMessages.FileListing(FileAccess.list(instances.workingDirectory(m.instanceId()), m.path())))
                 .onRequest(NodeMessages.ReadFile.class, (c, m) -> FileAccess.read(instances.workingDirectory(m.instanceId()), m.path()))
                 .onRequest(NodeMessages.WriteFile.class, (c, m) -> FileAccess.write(instances.workingDirectory(m.instanceId()), m.file()))
+                .onRequest(NodeMessages.CreateBackup.class, (c, m) -> run(() -> backups.create(m)))
+                .onRequest(NodeMessages.RestoreBackup.class, (c, m) -> run(() -> backups.restore(m)))
+                .onRequest(NodeMessages.DeleteBackup.class, (c, m) -> run(() -> backups.delete(m)))
+                .onRequest(NodeMessages.ListBackups.class, (c, m) -> backups.list())
                 .onRequest(NodeMessages.ListProcesses.class, (c, m) -> new NodeMessages.ProcessList(instances.processes()))
                 .onRequest(NodeMessages.AgentLogs.class, (c, m) -> new LogLines(null, new ConsoleFile(config.data().resolve("logs/node.log"), Long.MAX_VALUE)
                     .tail(Math.clamp(m.lines(), 1, 5000))))
@@ -209,6 +216,7 @@ public final class NodeAgent implements AutoCloseable {
     /** Ends the agent. Servers keep running unless the configuration says otherwise. */
     @Override
     public void close() throws IOException {
+        backups.close();
         if (config.stopServersOnShutdown() || machineIsShuttingDown()) {
             LOG.info("Stopping all servers");
             instances.stopAll(Duration.ofSeconds(90));

@@ -12,6 +12,7 @@ reports to the controller. It connects to the controller by itself, so a root se
 - [Maintenance of a machine](#maintenance-of-a-machine)
 - [Software and Java](#software-and-java)
 - [Persistent servers](#persistent-servers)
+- [Backups of persistent servers](#backups-of-persistent-servers)
 
 ## Everyday commands
 
@@ -53,6 +54,7 @@ of its console are kept in a crash report.
 | `consoles` | What servers print |
 | `software` | Downloaded jars, checked by their SHA-256 |
 | `templates` | Your templates with the storage `NODE_LOCAL` |
+| `backups` | [Backups of persistent servers](#backups-of-persistent-servers), unless `backups-directory` names another place |
 | `discarded` | Files of persistent servers that the controller did not know, see [recovery](INSTALLATION.md#backup-and-recovery), and of servers that are [no longer persistent](#persistent-servers). AETHER never deletes them. Do it yourself when you are sure |
 | `identity.json` | Who this node is, with its private key. A copy of it on another machine is not a second node but a conflict |
 
@@ -107,7 +109,7 @@ The agent looks for Java in
 
 Servers of a group with `persistent: true` keep their files and stay on their root, for example for a survival world. They are stopped and
 started, but never scaled, moved or replaced by themselves, because that would mean an empty world. If their root fails, they wait for it.
-[Back up their files](INSTALLATION.md#backup-and-recovery); AETHER keeps no copy.
+[Back them up](#backups-of-persistent-servers).
 
 `persistent` can be changed at any time, in the dashboard with *Keep files between starts* or in the file of the group:
 
@@ -115,7 +117,76 @@ started, but never scaled, moved or replaced by themselves, because that would m
 - **Off**: nothing changes until a server starts the next time, also after a crash. Its files are then moved to `discarded/<name>-<id>` on
   its root, and it begins with fresh ones, possibly on another root. Until then you can switch back without any effect. Because the world is
   gone for players, the change has to be confirmed: in the dashboard, with `aether group apply FILE --set-files-aside`, or with
-  `?setFilesAside=true` in the API.
+  `?setFilesAside=true` in the API. Scheduled backups end with it: the dashboard does that by itself, in a file set `backup.interval-hours` to 0. Existing backups stay.
 
 To bring a world back, switch the group on again, stop the server, copy the files from `discarded` into `instances/<id>` with the owner
 `aether-node`, and start it. Agents of version 1.0 cannot do this for servers that are running: [upgrade](INSTALLATION.md#upgrades) them first.
+
+## Backups of persistent servers
+
+A backup is a copy of all files of a persistent server or proxy. Players can stay on it meanwhile.
+
+```sh
+aether backup create Survival-1 --note "before the update"
+aether backup list --server Survival-1
+```
+
+In the dashboard, a persistent server has the tab *Backups*, and the page *Backups* shows all of them. For a schedule, set it in the
+[group](CONFIGURATION.md#groups):
+
+```yaml
+persistent: true
+backup:
+  interval-hours: 24
+  time: "04:00"
+  keep: 7
+```
+
+The hours are counted on from this time of day, in the time zone of the controller; weekly backups (168) are made on Mondays. A schedule that is
+new begins at once. A stopped server is not copied again until it has run. Older backups are deleted when there are more than `keep`, except those made by hand. If a scheduled
+backup fails, the alert `backup-failed` is raised, and the next attempt follows after an hour.
+
+**What happens.** Paper and Purpur write their worlds to the disk and pause saving until the copy is finished. Players may notice a short stutter at the beginning. Only one
+backup runs at a time on a root. Caches, downloaded libraries and logs are left out, see `backup.exclude`. A server that is started while its files are copied waits until that is done, and stopping
+a server ends its backup.
+
+**Warnings** on a backup say what may be wrong with it, for example that a file of a plugin changed while it was copied. For a copy without any doubt, stop the server first. AETHER does not know how
+[custom servers](CONFIGURATION.md#custom-servers) pause saving, so stop those. Databases outside of the server, such as MySQL, are not part of a backup.
+
+### Restore
+
+The server has to be stopped. All its files are replaced:
+
+```sh
+aether server stop Survival-1
+aether backup restore <id>
+aether server start Survival-1
+```
+
+The files from before are backed up first, so that you can go back; `--discard-current` leaves that out. If the archive is damaged or there is not enough space, nothing is replaced.
+
+Backups stay when their server or its group is deleted. Create a persistent server with `--no-start` and restore to it with `--to NAME`. A world cannot be restored to a group with an older
+Minecraft version.
+
+### Keep backups on another machine
+
+By default, backups are in `/var/lib/aether-node/backups`. They help against mistakes and broken plugins, but not when the disk fails. Mount a disk or a network share, let the user `aether-node` write to
+it, and name a directory on it in `/etc/aether/node.yml`:
+
+```yaml
+backups-directory: /mnt/backups/aether
+```
+
+The service may only write to its own directory, so allow the new one with `sudo systemctl edit aether-node`:
+
+```ini
+[Service]
+ReadWritePaths=-/mnt/backups/aether
+```
+
+Then run `sudo systemctl restart aether-node`. Move the content of the old directory yourself. In a container, mount the directory as a volume and set `AETHER_NODE_BACKUPS_DIRECTORY`.
+
+Nodes that use the same directory can restore each other's backups. If the directory is missing, for example because it is not mounted, backups fail instead of filling the wrong disk.
+
+An archive is a ZIP file, `<server id>/<backup id>.zip`, with its description in the `.json` file next to it. You can open or copy it without AETHER. It contains the secrets of the server, so keep it as carefully as
+the server itself.

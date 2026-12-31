@@ -19,6 +19,7 @@ import { Panel } from "../ui/card";
 import { Dialog } from "../ui/dialog";
 import { Field, NumberInput } from "../ui/form";
 import { Tabs } from "../ui/tabs";
+import { Backups } from "../backups";
 import { Meter, Stat } from "../usage";
 import { collection, InstanceActions } from "./actions";
 import { Console } from "./console";
@@ -53,6 +54,7 @@ function Details({ instance, base }: { instance: Instance; base: string }) {
     ...(can("instances.files") && instance.rootId ? [{ id: "files", label: "Files", content: <Files instance={instance} /> }] : []),
     ...(can("players.read") ? [{ id: "players", label: "Players", content: <Players base={base} name={instance.name} /> }] : []),
     ...(can("monitoring.read") ? [{ id: "metrics", label: "Metrics", content: <Metrics base={base} instance={instance} /> }] : []),
+    ...(instance.persistent ? [{ id: "backups", label: "Backups", content: <InstanceBackups instance={instance} base={base} /> }] : []),
     { id: "crashes", label: "Crashes", content: <Crashes base={base} /> },
   ];
   return <Tabs label={instance.name} tabs={tabs} value={tabs.some((t) => t.id === tab) ? tab : "overview"} onChange={setTab} />;
@@ -162,6 +164,10 @@ function Metrics({ base, instance }: { base: string; instance: Instance }) {
       )}
     </MetricCharts>
   );
+}
+
+function InstanceBackups({ instance, base }: { instance: Instance; base: string }) {
+  return <Backups path={`${base}/backups`} instance={instance} />;
 }
 
 function Crashes({ base }: { base: string }) {

@@ -1,7 +1,9 @@
 package cloud.aether.controller.api;
 
+import cloud.aether.api.model.BackupView;
 import cloud.aether.api.model.CommandRequest;
 import cloud.aether.api.model.CrashReport;
+import cloud.aether.api.model.CreateBackupRequest;
 import cloud.aether.api.model.CreateInstanceRequest;
 import cloud.aether.api.model.FileContent;
 import cloud.aether.api.model.FileEntry;
@@ -161,5 +163,22 @@ abstract class InstanceEndpoints {
         Web.audit(http, "path", String.valueOf(file.path()));
         var instance = find(id);
         return core.instances().send(instance, new NodeMessages.WriteFile(instance.id(), file), FileContent.class).join();
+    }
+
+    /** Newest first. */
+    @GetMapping("/{id}/backups")
+    @RequirePermission(Permissions.INSTANCES_READ)
+    List<BackupView> backups(@PathVariable String id) {
+        return core.backups().list(find(id));
+    }
+
+    /** Copies the files of a persistent instance. Accepted at once; the event BackupChanged tells the result. */
+    @PostMapping("/{id}/backups")
+    @RequirePermission(Permissions.INSTANCES_BACKUPS)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    BackupView createBackup(@PathVariable String id, @RequestBody(required = false) CreateBackupRequest request, HttpServletRequest http) {
+        var backup = core.backups().create(find(id), request == null ? null : request.note());
+        Web.audit(http, "backup", backup.id());
+        return backup;
     }
 }

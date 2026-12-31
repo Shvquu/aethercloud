@@ -247,6 +247,27 @@ class ApiTest {
     }
 
     @Test
+    void protectsBackups() throws Exception {
+        assertThat(call(admin, "POST", "/groups", "{\"name\":\"World\",\"minecraftVersion\":\"26.3\",\"persistent\":true}").status()).isEqualTo(201);
+        assertThat(call(admin, "POST", "/servers", "{\"group\":\"World\",\"start\":false}").status()).isEqualTo(201);
+        assertThat(call(admin, "GET", "/servers/World-1/backups", null).body()).isEmpty();
+        var refused = call(admin, "POST", "/servers/World-1/backups", null);
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.text("message")).contains("never been started");
+        assertThat(call(admin, "GET", "/backups/nope", null).status()).isEqualTo(404);
+        assertThat(call(admin, "POST", "/backups/nope/restore", null).status()).isEqualTo(404);
+        assertThat(call(admin, "DELETE", "/backups/nope", null).status()).isEqualTo(404);
+        // Who may start and stop servers may not replace their files.
+        var operator = token("instances.read", "instances.write", "instances.files");
+        assertThat(call(operator, "GET", "/backups", null).status()).isEqualTo(200);
+        for (var path : List.of("/servers/World-1/backups", "/backups/nope/restore")) {
+            assertThat(call(operator, "POST", path, null).status()).as(path).isEqualTo(403);
+        }
+        assertThat(call(operator, "DELETE", "/backups/nope", null).status()).isEqualTo(403);
+        assertThat(call(admin, "DELETE", "/groups/World?force=true", null).status()).isEqualTo(204);
+    }
+
+    @Test
     void uploadsAndDownloadsTemplates() throws Exception {
         call(admin, "POST", "/templates", "{\"name\":\"base\"}");
         var zip = new ByteArrayOutputStream();

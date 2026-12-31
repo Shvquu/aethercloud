@@ -14,13 +14,14 @@ import { useSession } from "@/lib/session";
 import type { Group, InstanceKind, Root, RootGroup, SystemVersion, Template } from "@/lib/types";
 
 /** The controller fills in the defaults for everything that is left out. */
-type Draft = Partial<Omit<Group, "scaling" | "recovery" | "routing" | "placement" | "resources" | "ports">> & {
+type Draft = Partial<Omit<Group, "scaling" | "recovery" | "routing" | "placement" | "resources" | "ports" | "backup">> & {
   scaling: Partial<Group["scaling"]>;
   recovery: Partial<Group["recovery"]>;
   routing: Partial<Group["routing"]>;
   placement: Partial<Group["placement"]>;
   resources: Partial<Group["resources"]>;
   ports?: { start: number; end: number };
+  backup?: Partial<NonNullable<Group["backup"]>>;
 };
 
 const SERVER_STRATEGIES = { "lowest-players": "Fewest players", "least-loaded": "Lowest load", "round-robin": "In turn", priority: "Highest priority first" };
@@ -64,14 +65,17 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
   const recovery = (change: Draft["recovery"]) => setDraft((d) => ({ ...d, recovery: { ...d.recovery, ...change } }));
   const routing = (change: Draft["routing"]) => setDraft((d) => ({ ...d, routing: { ...d.routing, ...change } }));
   const placement = (change: Draft["placement"]) => setDraft((d) => ({ ...d, placement: { ...d.placement, ...change } }));
+  const backup = (change: NonNullable<Draft["backup"]>) => setDraft((d) => ({ ...d, backup: { ...d.backup, ...change } }));
   const limits = (change: Draft["resources"]) => setDraft((d) => ({ ...d, resources: { ...d.resources, ...change } }));
 
   const save = async (setFilesAside: boolean) => {
+    // Only persistent groups can have scheduled backups.
+    const group = draft.persistent ? draft : { ...draft, backup: { ...draft.backup, intervalHours: 0 } };
     const done = await run(async () => {
       if (existing) {
-        await api.put(path(collection, existing.name), draft, setFilesAside ? { setFilesAside } : {});
+        await api.put(path(collection, existing.name), group, setFilesAside ? { setFilesAside } : {});
       } else {
-        await api.post(`/${collection}`, draft);
+        await api.post(`/${collection}`, group);
       }
       resources.invalidate([`/${collection}`]);
     }, `${draft.name} was ${existing ? "saved" : "created"}`);
@@ -86,7 +90,7 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
     if (existing?.persistent && !draft.persistent) {
       confirm({
         title: `Stop keeping the files of ${existing.name}?`,
-        text: "Instances of this group begin with fresh files at their next start, also after a crash. Until then nothing changes. Their worlds and other files are not deleted: they are moved to the directory “discarded” on the root.",
+        text: "Instances of this group begin with fresh files at their next start, also after a crash. Until then nothing changes. Their worlds and other files are not deleted: they are moved to the directory “discarded” on the root. Scheduled backups end, and existing ones stay.",
         action: "Save and start fresh",
         confirm: () => save(true),
       });
@@ -176,6 +180,17 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
             {(id) => <Textarea id={id} spellCheck={false} className="font-mono text-[13px]" defaultValue={draft.jvmArgs?.join("\n")} onChange={(e) => set({ jvmArgs: e.target.value.split("\n").map((l) => l.trim()).filter(Boolean) })} />}
           </Field>
         </Section>
+
+        {draft.persistent && (
+          <Section title="Backups" description="Copies of all files, made while the instances run. They stay on the root unless its node uses a directory on another machine.">
+            <Field label="Make one every (h)" hint="24 for daily ones. 0 for none.">{(id) => <NumberInput id={id} min={0} max={744} value={draft.backup?.intervalHours ?? 0} onChange={(intervalHours) => backup({ intervalHours: intervalHours ?? 0 })} />}</Field>
+            <Field label="Counted from" hint="Time of day where the controller runs.">{(id) => <Input id={id} type="time" value={draft.backup?.time ?? "04:00"} onChange={(e) => backup({ time: e.target.value || undefined })} />}</Field>
+            <Field label="Keep" hint="Older ones are deleted, except those made by hand. 7 by default.">{(id) => <NumberInput id={id} min={1} max={365} value={draft.backup?.keep} onChange={(keep) => backup({ keep })} />}</Field>
+            <Field label="Leave out" className="sm:col-span-2" hint="Patterns such as logs/** or plugins/dynmap/web/**, separated by commas.">
+              {(id) => <ListInput id={id} placeholder="cache/**, libraries/**, versions/**, logs/**" value={draft.backup?.exclude ?? []} onChange={(exclude) => backup({ exclude })} />}
+            </Field>
+          </Section>
+        )}
 
         <Section title="Placement" description="Without rules, the root with the most free capacity is used. Lists are separated by commas.">
           <Field label="Only these roots" hint={roots.data && `Known: ${roots.data.map((r) => r.name).join(", ") || "none yet"}`}>{(id) => <ListInput id={id} value={draft.placement.roots ?? []} onChange={(value) => placement({ roots: value })} />}</Field>

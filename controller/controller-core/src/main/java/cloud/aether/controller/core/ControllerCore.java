@@ -6,6 +6,7 @@ import cloud.aether.common.util.Threads;
 import cloud.aether.controller.database.AccountRepository;
 import cloud.aether.controller.database.AlertRepository;
 import cloud.aether.controller.database.AuditRepository;
+import cloud.aether.controller.database.BackupRepository;
 import cloud.aether.controller.database.Database;
 import cloud.aether.controller.database.GroupRepository;
 import cloud.aether.controller.database.InstanceRepository;
@@ -21,6 +22,7 @@ import cloud.aether.controller.security.SecurityConfig;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
@@ -55,6 +57,7 @@ public final class ControllerCore implements AutoCloseable {
     private final ConsoleHub consoles;
     private final RolloutService rollouts;
     private final MonitoringService monitoring;
+    private final BackupService backups;
     private final Diagnostics diagnostics;
     private final NodeEvents nodeEvents;
     private final ControlPlane controlPlane;
@@ -88,14 +91,16 @@ public final class ControllerCore implements AutoCloseable {
         rollouts = new RolloutService(templates, groupRepository, instanceRepository, instances, workers, options.cluster(), clock);
         monitoring = new MonitoringService(new MetricsRepository(database), new AlertRepository(database), instanceRepository, view, state, players,
             events, options.cluster(), clock);
+        backups = new BackupService(new BackupRepository(database), instanceRepository, groupRepository, rootRepository, instances, monitoring, gateway,
+            events, workers, clock, ZoneId.systemDefault());
         diagnostics = new Diagnostics(database, groupRepository, instanceRepository, templates, view, state, settings);
         reconciler = new Reconciler(instanceRepository, groupRepository, instances, view, state, new Scheduler(scorers), templates, settings, gateway,
             workers, options.cluster(), clock);
         backends = new BackendDirectory(instanceRepository, groupRepository, rootRepository, state, gateway);
         nodeEvents = new NodeEvents(rootRepository, instanceRepository, state, view, instances, players, templates, backends, consoles, settings,
-            gateway, events);
+            gateway, events, backups);
         controlPlane = new ControlPlane(state, rootRepository, instances, reconciler, new ScalingEngine(groupRepository, instanceRepository, state, clock),
-            backends, players, monitoring, accounts, audit, playerRepository, options.cluster(), workers);
+            backends, players, monitoring, backups, accounts, audit, playerRepository, options.cluster(), workers);
     }
 
     /** Which proxies should get new connections. */
@@ -169,6 +174,10 @@ public final class ControllerCore implements AutoCloseable {
 
     public MonitoringService monitoring() {
         return monitoring;
+    }
+
+    public BackupService backups() {
+        return backups;
     }
 
     public Diagnostics diagnostics() {

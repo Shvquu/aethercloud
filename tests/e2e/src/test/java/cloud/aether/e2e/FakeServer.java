@@ -135,6 +135,9 @@ public final class FakeServer {
                 }
                 Runtime.getRuntime().exit(0);
             }
+            case "save-off" -> System.out.println("[12:00:00 INFO]: Automatic saving is now disabled");
+            case "save-on" -> System.out.println("[12:00:00 INFO]: Automatic saving is now enabled");
+            case "save-all" -> Thread.ofPlatform().daemon().start(() -> save());
             case "crash" -> Runtime.getRuntime().halt(7);
             case "join" -> {
                 var uuid = UUID.nameUUIDFromBytes(words[1].getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -158,6 +161,22 @@ public final class FakeServer {
             case "backends" -> link.backends().backends().forEach(b -> System.out.println("backend " + b.name() + " " + b.host() + ":" + b.port()));
             case "publish" -> link.publish(words[1], words[2], null, cloud.aether.common.util.Json.tree(words[3]));
             default -> System.out.println("unknown command " + line);
+        }
+    }
+
+    /** Writes the world as it is now. A file named {@code hold-save} makes it take as long as the test wants. */
+    private static void save() {
+        try {
+            System.out.println("[12:00:00 INFO]: Saving the game (this may take a moment!)");
+            System.out.println("[12:00:00 INFO]: <Bob> Saved the game");
+            while (Files.exists(Path.of("hold-save"))) {
+                Thread.sleep(20);
+            }
+            Files.createDirectories(Path.of("world"));
+            Files.writeString(Path.of("world/saved.txt"), "saved");
+            System.out.println("[12:00:00 INFO]: Saved the game");
+        } catch (java.io.IOException | InterruptedException e) {
+            System.out.println("save failed: " + e);
         }
     }
 

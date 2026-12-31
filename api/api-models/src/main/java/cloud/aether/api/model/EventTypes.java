@@ -19,6 +19,8 @@ public final class EventTypes {
     public static final String CONFIGURATION_CHANGED = "CloudConfigurationChanged";
     public static final String ALERT_OPENED = "AlertOpened";
     public static final String ALERT_RESOLVED = "AlertResolved";
+    public static final String BACKUP_CHANGED = "BackupChanged";
+    public static final String BACKUP_DELETED = "BackupDeleted";
     public static final String CONSOLE_LINES = "ConsoleLines";
 
     private EventTypes() {

@@ -8,5 +8,8 @@
 #software:
 #  contact: https://example.com
 
+# Backups of persistent servers, best on another disk or machine. The service needs access: documentation/NODE.md
+#backups-directory: /mnt/backups/aether
+
 # Java installations outside of /usr/lib/jvm and /opt/java.
 #java-homes: [/srv/jdk-25]
