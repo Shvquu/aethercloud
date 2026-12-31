@@ -354,7 +354,8 @@ public final class InstanceService {
             reported.add(report.instanceId());
             var known = mutate(report.instanceId(), current -> root.id().equals(current.rootId()) && current.desired() != Desired.DELETED
                 ? current.withState(report.state(), clock.instant()) : current);
-            if (known.isEmpty() || known.get().desired() == Desired.DELETED || !root.id().equals(known.get().rootId())) {
+            // What was deleted meanwhile follows as an ordinary deletion.
+            if (known.isEmpty() || !root.id().equals(known.get().rootId())) {
                 discard.add(report.instanceId());
             }
         }

@@ -57,9 +57,9 @@ final class InstanceManager {
         void console(NodeMessages.InstanceOutput output);
     }
 
-    record Paths(Path instances, Path records, Path consoles, Path tokens) {
+    record Paths(Path instances, Path records, Path consoles, Path tokens, Path discarded) {
         static Paths below(Path data) {
-            return new Paths(data.resolve("instances"), data.resolve("records"), data.resolve("consoles"), data.resolve("tokens"));
+            return new Paths(data.resolve("instances"), data.resolve("records"), data.resolve("consoles"), data.resolve("tokens"), data.resolve("discarded"));
         }
     }
 
@@ -497,7 +497,39 @@ final class InstanceManager {
 
     /** Stops the instance if needed and removes everything that belongs to it. Returns when it is gone. */
     void delete(String instanceId) {
-        var directory = directory(instanceId);
+        stopAndWait(instanceId);
+        try {
+            SafePaths.deleteTree(directory(instanceId));
+            for (var suffix : List.of(".log", ".log.1")) {
+                Files.deleteIfExists(paths.consoles().resolve(instanceId + suffix));
+            }
+            Files.deleteIfExists(InstanceRecord.file(paths.records(), instanceId));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Ends an instance that the controller does not know. Its data may be the only copy, for example of a world that is newer
+     * than the backup the controller was restored from, so files of persistent instances are kept in {@code discarded}.
+     */
+    void discard(String instanceId) {
+        var managed = instances.get(instanceId);
+        if (managed != null && managed.spec.persistent()) {
+            var target = paths.discarded().resolve(managed.spec.name() + "-" + instanceId);
+            stopAndWait(instanceId);
+            try {
+                Files.createDirectories(paths.discarded());
+                Files.move(directory(instanceId), target);
+                LOG.warn("The controller does not know {}. It was stopped, and its files are kept in {}", managed.spec.name(), target);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        delete(instanceId);
+    }
+
+    private void stopAndWait(String instanceId) {
         var managed = instances.get(instanceId);
         if (managed != null) {
             stop(instanceId, false, "removed");
@@ -513,15 +545,6 @@ final class InstanceManager {
                     throw AetherException.conflict("interrupted");
                 }
             }
-        }
-        try {
-            SafePaths.deleteTree(directory);
-            for (var suffix : List.of(".log", ".log.1")) {
-                Files.deleteIfExists(paths.consoles().resolve(instanceId + suffix));
-            }
-            Files.deleteIfExists(InstanceRecord.file(paths.records(), instanceId));
-        } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
         }
     }
 

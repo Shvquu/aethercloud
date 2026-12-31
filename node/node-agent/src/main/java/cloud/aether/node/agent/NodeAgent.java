@@ -139,7 +139,7 @@ public final class NodeAgent implements AutoCloseable {
             for (var id : result.discard()) {
                 Thread.ofVirtual().name("aether-discard").start(() -> {
                     try {
-                        instances.delete(id);
+                        instances.discard(id);
                     } catch (RuntimeException e) {
                         LOG.warn("Cannot discard {}: {}", id, AetherException.describe(e));
                     }

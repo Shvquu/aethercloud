@@ -42,7 +42,7 @@ final class Cluster implements AutoCloseable {
     static final Connection.Options OPTIONS = new Connection.Options(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofSeconds(10));
 
     private final Path directory;
-    private final TestDatabase db = new TestDatabase();
+    final TestDatabase db = new TestDatabase();
     private final Path software;
     private final Map<String, NodeAgent> agents = new LinkedHashMap<>();
     private final int port;

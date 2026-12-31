@@ -199,4 +199,28 @@ class ClusterTest {
         assertThat(files.resolve("server.properties")).hasContent("server-port=" + server.port() + "\nmotd=Hi ${unknown}\n");
         assertThat(files.resolve("config/paper-global.yml")).content().contains(cluster.core.settings().forwardingSecret());
     }
+
+    @Test
+    void keepsWorldsThatTheControllerDoesNotKnow() throws Exception {
+        cluster.addNode("eu");
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Survival\",\"minecraftVersion\":\"26.3\",\"persistent\":true,\"maxServers\":2," + SMALL + "}");
+        cluster.core.instances().create(InstanceKind.SERVER, new CreateInstanceRequest("Survival", null, 2, true));
+        var servers = cluster.awaitRunning("Survival", 2);
+        var forgotten = servers.getFirst();
+        var deleted = servers.getLast();
+        for (var server : servers) {
+            Files.writeString(cluster.nodeDirectory("eu").resolve("instances/" + server.id() + "/world.dat"), server.name());
+        }
+        cluster.stopNode("eu");
+        cluster.await(() -> cluster.core.state().status(cluster.core.view().requireRoot("eu")) != NodeStatus.ONLINE);
+        // What a controller looks like that was restored from an older backup.
+        cluster.db.database().jdbc().sql("DELETE FROM instances WHERE id = :id").param("id", forgotten.id()).update();
+        cluster.core.instances().delete(deleted);
+        cluster.startNode("eu");
+        var kept = cluster.nodeDirectory("eu").resolve("discarded/" + forgotten.name() + "-" + forgotten.id() + "/world.dat");
+        cluster.await(() -> Files.exists(kept) && cluster.members("Survival").isEmpty());
+        assertThat(kept).hasContent(forgotten.name());
+        assertThat(cluster.nodeDirectory("eu").resolve("instances/" + deleted.id())).doesNotExist();
+        assertThat(cluster.nodeDirectory("eu").resolve("instances/" + forgotten.id())).doesNotExist();
+    }
 }

@@ -57,7 +57,8 @@ public final class Handshake {
     }
 
     /**
-     * @param discard instances the controller has replaced or deleted while the node was away
+     * @param discard instances the controller does not know, for example because it was restored from a backup. They are stopped, and the
+     *                files of persistent ones are set aside
      */
     @Messages.Name("node.snapshot.result")
     public record SnapshotResult(List<String> discard) {

@@ -176,8 +176,12 @@ public final class Reconciler {
             || instance.stateSince().plusSeconds(group.recovery().rootFailureDelaySeconds()).isAfter(now)) {
             return;
         }
-        // The old record stays until its node returns and is told to discard the instance.
-        service.mutate(instance.id(), i -> i.state() == InstanceState.LOST ? i.withDesired(Desired.DELETED) : i);
+        if (group.persistent()) {
+            // Without a record its node sets the files aside when it returns, instead of deleting them.
+            service.remove(instance);
+        } else {
+            service.mutate(instance.id(), i -> i.state() == InstanceState.LOST ? i.withDesired(Desired.DELETED) : i);
+        }
         var replacement = service.create(group, null, true);
         LOG.warn("{} was lost with its root and is replaced by {}", instance.name(), replacement.name());
     }

@@ -319,7 +319,8 @@ class LifecycleTest {
         core.monitoring().evaluate();
         assertThat(core.monitoring().openAlerts()).anyMatch(x -> x.rule().equals("root-unreachable"));
         assertThat(only("Survival").state()).isEqualTo(InstanceState.LOST);
-        assertThat(nodes.connect(a)).containsExactly(lost.id());
+        assertThat(nodes.connect(a)).isEmpty();
+        eventually(() -> nodes.received.contains(new NodeMessages.DeleteInstance(lost.id())));
         eventuallyRunning("Lobby", 2);
         assertThat(only("Survival").state()).isEqualTo(InstanceState.RUNNING);
     }
