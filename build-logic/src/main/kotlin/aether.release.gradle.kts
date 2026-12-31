@@ -12,7 +12,10 @@ val versionFile = tasks.register("versionFile") {
 }
 
 distributions.main {
-    contents { from(versionFile) }
+    contents {
+        from(versionFile)
+        from(rootProject.layout.projectDirectory.file("LICENSE"))
+    }
 }
 
 // A short command line: java takes every jar in lib.

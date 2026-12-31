@@ -80,4 +80,6 @@ dependencies { compileOnly("cloud.aether:aether-bridge-api:VERSION") }
 
 [Project status](PROJECT_STATUS.md) · [Contributing](CONTRIBUTING.md)
 
+AETHER is free software under the [MIT License](LICENSE).
+
 AETHER is not an official Minecraft product. It is not approved by or associated with Mojang or Microsoft, nor with PaperMC, PurpurMC or Cloudflare.
