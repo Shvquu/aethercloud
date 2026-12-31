@@ -100,6 +100,32 @@ until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
 on 'cat /proc/$(pgrep -u aether-node -f velocity | head -1)/stat | cut -d" " -f1,22 | diff /root/before -'
 echo "The proxy kept running."
 
+step "Updating with one command"
+# A newer release: the same files under another number, at the same addresses as on GitHub.
+on 'mkdir -p /newer/latest /newer/download/v99.0.0 && cd /newer && ln -s ../download/v99.0.0 latest/download && ln -s /dist "download/v$(cat /root/controller/VERSION)"
+    for component in controller node; do
+        cp -r "/root/$component" "aether-$component-99.0.0" && echo 99.0.0 > "aether-$component-99.0.0/VERSION"
+        tar -czf "latest/download/aether-$component-99.0.0.tar.gz" "aether-$component-99.0.0"
+    done
+    cd latest/download && sha256sum ./*.tar.gz | sed "s|  \./|  |" > SHA256SUMS'
+update() { docker exec -e AETHER_RELEASES=file:///newer "$name" "$@"; }
+versions() { on '[[ $(cat /opt/aether/controller/VERSION) == '"$1"' && $(cat /opt/aether/node/VERSION) == '"$1"' ]]'; }
+installed=$(on 'cat /root/controller/VERSION')
+update aether update --check | grep "Version 99.0.0 is available"
+on 'cd /newer/latest/download && mv aether-node-99.0.0.tar.gz whole && echo damaged > aether-node-99.0.0.tar.gz'
+! update aether update
+versions "$installed"
+on 'cd /newer/latest/download && mv whole aether-node-99.0.0.tar.gz'
+update aether update
+versions 99.0.0
+update aether-node update | grep "up to date"
+update aether update --to "$installed" --no-backup
+versions "$installed"
+on '[ -z "$(find /opt/aether -maxdepth 1 -name ".update.??????")" ]'
+until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
+on 'cat /proc/$(pgrep -u aether-node -f velocity | head -1)/stat | cut -d" " -f1,22 | diff /root/before -'
+echo "The proxy kept running."
+
 step "Restoring a backup"
 on 'aether group list > /dev/null && /root/controller/backup.sh'
 on 'aether token create after-backup --scope roots.read > /dev/null'
