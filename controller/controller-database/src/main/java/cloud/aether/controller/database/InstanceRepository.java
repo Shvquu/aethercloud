@@ -81,7 +81,8 @@ public final class InstanceRepository {
             VALUES (:id, :name, :kind, :group, :software, :version, :root, :pinned, :state, :desired, :persistent, :maintenance, :port, :memory, :ram,
                 :cpu, :disk, :crashes, :error, :notBefore, :created, :started, :stopped, :since)
             ON CONFLICT (id) DO UPDATE SET version = excluded.version, root_id = excluded.root_id, pinned_root = excluded.pinned_root,
-                state = excluded.state, desired = excluded.desired, maintenance = excluded.maintenance, port = excluded.port,
+                state = excluded.state, desired = excluded.desired, persistent = excluded.persistent,
+                maintenance = excluded.maintenance, port = excluded.port,
                 memory_mb = excluded.memory_mb, ram_limit_mb = excluded.ram_limit_mb, cpu_limit = excluded.cpu_limit, crashes = excluded.crashes,
                 last_error = excluded.last_error, not_before = excluded.not_before, started_at = excluded.started_at,
                 stopped_at = excluded.stopped_at, state_since = excluded.state_since""").params(params).update();

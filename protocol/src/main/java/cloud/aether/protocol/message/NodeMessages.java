@@ -86,6 +86,13 @@ public final class NodeMessages {
                                 boolean persistent, boolean maintenance, List<TemplateLayer> templates, List<String> jvmArgs,
                                 Map<String, String> properties, Map<String, String> variables, String forwardingSecret, boolean eulaAccepted,
                                 int startupTimeoutSeconds, int stopTimeoutSeconds) {
+        /** The same instance, whose directory stays when it ends. */
+        public StartInstance keepingFiles() {
+            return new StartInstance(instanceId, name, group, software, version, build, port, bindAddress, memoryMinMb, memoryMaxMb, cpuLimit,
+                maxPlayers, true, maintenance, templates, jvmArgs, properties, variables, forwardingSecret, eulaAccepted, startupTimeoutSeconds,
+                stopTimeoutSeconds);
+        }
+
         @Override
         public String toString() {
             return "StartInstance[" + name + "]";
@@ -111,6 +118,19 @@ public final class NodeMessages {
     /** Stops the instance if needed and removes its directory. */
     @Name("instance.delete")
     public record DeleteInstance(String instanceId) {
+    }
+
+    /** The instance that runs has become persistent: its directory stays when it ends. Agents before 1.1 do not know this request. */
+    @Name("instance.keep-files")
+    public record KeepFiles(String instanceId) {
+    }
+
+    /**
+     * The stopped instance is no longer persistent: moves its directory away, so that the next start begins with fresh files and nothing is
+     * lost. Does nothing when there is no directory. Agents before 1.1 do not know this request.
+     */
+    @Name("instance.set-files-aside")
+    public record SetFilesAside(String instanceId, String name) {
     }
 
     @Name("instance.command")

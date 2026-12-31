@@ -9,6 +9,7 @@ import java.time.Instant;
 /**
  * A server or proxy instance.
  *
+ * @param persistent whether its node may hold files that must not be lost. Follows the group, but only once the node has confirmed the change
  * @param pinnedRoot the root was chosen by an operator or holds the instance's data
  * @param notBefore  earliest time of the next start attempt; for draining instances the time they are removed even with players
  */
@@ -47,6 +48,11 @@ public record Instance(String id, String name, InstanceKind kind, String group, 
     public Instance withPlacement(String newRootId, int newPort, String newVersion) {
         return new Instance(id, name, kind, group, software, newVersion, newRootId, pinnedRoot || persistent, state, desired, persistent, maintenance,
             newPort, memoryMb, ramLimitMb, cpuLimit, diskMb, crashes, lastError, notBefore, createdAt, startedAt, stoppedAt, stateSince);
+    }
+
+    public Instance withPersistence(boolean newPersistent, boolean newPinnedRoot) {
+        return new Instance(id, name, kind, group, software, version, rootId, newPinnedRoot, state, desired, newPersistent, maintenance, port, memoryMb,
+            ramLimitMb, cpuLimit, diskMb, crashes, lastError, notBefore, createdAt, startedAt, stoppedAt, stateSince);
     }
 
     public Instance withFailure(int newCrashes, String error, Instant retryAt) {

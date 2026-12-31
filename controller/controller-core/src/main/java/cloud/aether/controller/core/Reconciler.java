@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.locks.ReentrantLock;
@@ -54,6 +55,8 @@ public final class Reconciler {
     private final ReentrantLock lock = new ReentrantLock();
     /** Requests on their way, with the time after which they are repeated. */
     private final Map<String, Instant> inFlight = new ConcurrentHashMap<>();
+    /** Instances that need not wait before a stop: their agent is too old to keep files, or does not run them. */
+    private final Set<String> notKept = ConcurrentHashMap.newKeySet();
 
     public Reconciler(InstanceRepository instances, GroupRepository groups, InstanceService service, ClusterView view, ClusterState state,
                       Scheduler scheduler, TemplateService templates, Settings settings, NodeGateway nodes, ExecutorService workers, CoreConfig config,
@@ -91,7 +94,7 @@ public final class Reconciler {
         var specs = groups.findAll().stream().collect(Collectors.toMap(GroupSpec::name, g -> g));
         var all = instances.findAll();
         var roots = view.candidates(all).stream().collect(Collectors.toMap(c -> c.root().id(), c -> c.root()));
-        drainRoots(all, roots);
+        drainRoots(all, roots, specs);
         for (var instance : all) {
             try {
                 reconcile(instance, specs.get(instance.group()), roots.get(instance.rootId()), all);
@@ -111,10 +114,10 @@ public final class Reconciler {
     }
 
     /** Moves dynamic instances away from draining roots. Persistent ones hold data and stay until the operator acts. */
-    private void drainRoots(List<Instance> all, Map<String, Root> roots) {
+    private void drainRoots(List<Instance> all, Map<String, Root> roots, Map<String, GroupSpec> specs) {
         for (var instance : all) {
             var root = roots.get(instance.rootId());
-            if (root != null && root.state() == RootState.DRAINING && instance.isWanted() && !instance.persistent()
+            if (root != null && root.state() == RootState.DRAINING && instance.isWanted() && !holdsData(instance, specs.get(instance.group()))
                 && instance.state() != InstanceState.LOST) {
                 service.drain(instance, Duration.ofSeconds(config.drainTimeoutSeconds()));
                 var group = groups.find(instance.group()).orElseThrow();
@@ -128,6 +131,9 @@ public final class Reconciler {
 
     private void reconcile(Instance instance, GroupSpec group, Root root, List<Instance> all) {
         var now = clock.instant();
+        if (instance.persistent() != group.persistent() && !followGroup(instance, group, root, now)) {
+            return;
+        }
         switch (instance.desired()) {
             case RUNNING -> {
                 switch (instance.state()) {
@@ -171,12 +177,99 @@ public final class Reconciler {
         }
     }
 
+    /** Until an instance has followed a change of its group, the careful treatment applies to it. */
+    private static boolean holdsData(Instance instance, GroupSpec group) {
+        return instance.persistent() || group.persistent();
+    }
+
+    /**
+     * Lets an instance follow a group that has become persistent, or no longer is. The record changes only after the node has done its part, so it
+     * never calls an instance disposable whose files still matter.
+     *
+     * @return whether the usual work on the instance can go on
+     */
+    private boolean followGroup(Instance instance, GroupSpec group, Root root, Instant now) {
+        if (instance.desired() == Desired.DELETED || instance.desired() == Desired.DRAINING) {
+            return true;
+        }
+        if (group.persistent()) {
+            if (instance.state() == InstanceState.LOST) {
+                return true;
+            }
+            if (instance.state().isActive()) {
+                keepFiles(instance);
+                // A stop would delete them.
+                return notKept.contains(instance.id());
+            }
+            // It has ended, and its files with it. The next start creates those that stay.
+            if (notKept.remove(instance.id()) || !inFlight.containsKey("keep:" + instance.id())) {
+                service.mutate(instance.id(), i -> i.state().isActive() ? i : i.withPersistence(true, i.pinnedRoot()));
+            }
+            return true;
+        }
+        if (instance.state() != InstanceState.PENDING || instance.desired() != Desired.RUNNING) {
+            return true;
+        }
+        if (instance.notBefore() == null || !instance.notBefore().isAfter(now)) {
+            setFilesAside(instance, root);
+        }
+        return true;
+    }
+
+    private void keepFiles(Instance instance) {
+        if (begin("keep:", instance, RETRY)) {
+            service.requestKeepFiles(instance).whenCompleteAsync((ok, error) -> {
+                if (error == null) {
+                    service.filesAreKept(instance);
+                    notKept.remove(instance.id());
+                    inFlight.remove("keep:" + instance.id());
+                    service.reconcileSoon();
+                } else if (hasCode(error, ErrorCode.UNSUPPORTED)) {
+                    if (notKept.add(instance.id())) {
+                        LOG.warn("The node agent of {} is too old to keep the files of a running server. They are kept from its next start", instance.name());
+                    }
+                } else if (hasCode(error, ErrorCode.NOT_FOUND)) {
+                    // The node does not run it, and says so when it is asked to stop it.
+                    notKept.add(instance.id());
+                } else if (!isUnavailable(error)) {
+                    LOG.warn("Keeping the files of {} failed and is tried again: {}", instance.name(), AetherException.describe(error));
+                }
+            }, workers);
+        }
+    }
+
+    private void setFilesAside(Instance instance, Root root) {
+        if (root == null) {
+            service.mutate(instance.id(), i -> i.withPersistence(false, false));
+            return;
+        }
+        if (!nodes.isConnected(root.node().id())) {
+            postpone(instance, "Waits for " + root.name() + ", where its files have to be set aside because its group is no longer persistent");
+            return;
+        }
+        if (begin("aside:", instance, RETRY.multipliedBy(9))) {
+            nodes.request(root.node().id(), new NodeMessages.SetFilesAside(instance.id(), instance.name()), Void.class, RETRY.multipliedBy(9))
+                .whenCompleteAsync((ok, error) -> {
+                    if (error == null) {
+                        service.mutate(instance.id(), i -> i.state() == InstanceState.PENDING ? i.withPersistence(false, false) : i);
+                    } else {
+                        postpone(instance, hasCode(error, ErrorCode.UNSUPPORTED) ? "Upgrade the node agent on " + root.name() + ": it is too old to set the files of this server aside"
+                            : "Its files cannot be set aside: " + AetherException.describe(error));
+                    }
+                    inFlight.remove("aside:" + instance.id());
+                    service.reconcileSoon();
+                }, workers);
+        }
+    }
+
     private void replaceLost(Instance instance, GroupSpec group, Instant now) {
-        if (group.rootFailurePolicy() != RootFailurePolicy.REPROVISION
+        boolean data = holdsData(instance, group);
+        var policy = group.recovery().onRootFailure() != null || !data ? group.rootFailurePolicy() : RootFailurePolicy.WAIT;
+        if (policy != RootFailurePolicy.REPROVISION
             || instance.stateSince().plusSeconds(group.recovery().rootFailureDelaySeconds()).isAfter(now)) {
             return;
         }
-        if (group.persistent()) {
+        if (data) {
             // Without a record its node sets the files aside when it returns, instead of deleting them.
             service.remove(instance);
         } else {
@@ -219,7 +312,11 @@ public final class Reconciler {
     }
 
     private static boolean isUnavailable(Throwable error) {
-        return AetherException.unwrap(error) instanceof AetherException e && e.code() == ErrorCode.NODE_UNAVAILABLE;
+        return hasCode(error, ErrorCode.NODE_UNAVAILABLE);
+    }
+
+    private static boolean hasCode(Throwable error, ErrorCode code) {
+        return AetherException.unwrap(error) instanceof AetherException e && e.code() == code;
     }
 
     /** Creates missing instances of a group and removes surplus ones. */
@@ -230,7 +327,7 @@ public final class Reconciler {
             return;
         }
         // Stopped persistent instances still belong to the group: replacing them would create empty worlds.
-        var counted = members.stream().filter(i -> group.persistent() ? i.desired() != Desired.DELETED : i.isWanted()).toList();
+        var counted = members.stream().filter(i -> holdsData(i, group) ? i.desired() != Desired.DELETED : i.isWanted()).toList();
         int target = Math.min(group.maxServers(), Math.max(manual == null ? group.minServers() : manual,
             manual == null && group.scaling().enabled() ? groups.scaling(group.name()).map(GroupRepository.Scaling::target).orElse(0) : 0));
         for (int i = counted.size(); i < target; i++) {
@@ -238,7 +335,7 @@ public final class Reconciler {
         }
         boolean mayShrink = !group.persistent() && (group.scaling().enabled() || manual != null || counted.size() > group.maxServers());
         if (mayShrink && counted.size() > target) {
-            counted.stream()
+            counted.stream().filter(i -> !i.persistent())
                 .sorted(Comparator.comparing((Instance i) -> i.state() == InstanceState.RUNNING)
                     .thenComparing(i -> state.players(i.id())).thenComparing(Instance::createdAt, Comparator.reverseOrder()))
                 .limit(counted.size() - target)
@@ -257,6 +354,9 @@ public final class Reconciler {
         }
         var candidates = new ArrayList<>(view.candidates(all));
         for (var instance : pending) {
+            if (instance.persistent() != specs.get(instance.group()).persistent()) {
+                continue; // It follows its group first, see followGroup.
+            }
             try {
                 place(instance, specs.get(instance.group()), candidates);
             } catch (RuntimeException e) {

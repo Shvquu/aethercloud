@@ -20,3 +20,4 @@ others and take the next number.
 | [13](0013-installation-with-one-command.md) | One command downloads a release and runs its installers |
 | [14](0014-main-changes-through-pull-requests.md) | The main branch changes only through pull requests with green checks |
 | [15](0015-updates-on-each-machine.md) | An update is a command on each machine, not a button in the dashboard |
+| [16](0016-persistence-can-be-switched.md) | Persistence can be switched while servers exist |

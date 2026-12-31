@@ -85,6 +85,8 @@ class LifecycleTest {
         final List<Object> received = java.util.Collections.synchronizedList(new ArrayList<>());
         volatile boolean refuse;
         volatile boolean shuttingDown;
+        /** An agent of version 1.0, which knows neither KeepFiles nor SetFilesAside. */
+        volatile boolean outdated;
 
         @Override
         public boolean isConnected(String nodeId) {
@@ -96,6 +98,9 @@ class LifecycleTest {
             var root = connected.get(nodeId);
             if (root == null) {
                 return CompletableFuture.failedFuture(new AetherException(ErrorCode.NODE_UNAVAILABLE, "not connected"));
+            }
+            if (outdated && (message instanceof NodeMessages.KeepFiles || message instanceof NodeMessages.SetFilesAside)) {
+                return CompletableFuture.failedFuture(new AetherException(ErrorCode.UNSUPPORTED, "not supported by this version"));
             }
             received.add(message);
             var mine = running.computeIfAbsent(nodeId, id -> new ConcurrentHashMap<>());
@@ -399,6 +404,173 @@ class LifecycleTest {
         core.instances().delete(created);
         eventually(() -> members("Survival").isEmpty());
         assertThat(nodes.received).anyMatch(m -> m instanceof NodeMessages.DeleteInstance);
+    }
+
+    private void setPersistent(String group, boolean persistent, boolean confirmed) {
+        var tree = (tools.jackson.databind.node.ObjectNode) Json.tree(core.groups().get(InstanceKind.SERVER, group));
+        core.groups().update(InstanceKind.SERVER, group, Json.read(tree.put("persistent", persistent).toString(), GroupSpec.class), confirmed);
+    }
+
+    /** A copy, because workers may add to the list at the same time. */
+    private List<Object> received() {
+        return List.copyOf(nodes.received);
+    }
+
+    @Test
+    void runningServersKeepTheirFilesWhenTheirGroupBecomesPersistent() {
+        var a = addRoot("a");
+        addRoot("b");
+        addGroup("Survival", "\"minServers\":1");
+        eventuallyRunning("Survival", 1);
+        var before = only("Survival");
+        setPersistent("Survival", true, false);
+        assertThat(received()).contains(new NodeMessages.KeepFiles(before.id()));
+        assertThat(only("Survival")).isEqualTo(before.withPersistence(true, true));
+        core.instances().restart(before);
+        eventually(() -> received().stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
+        eventuallyRunning("Survival", 1);
+        assertThat(lastStart().persistent()).isTrue();
+        assertThat(only("Survival").id()).isEqualTo(before.id());
+        assertThat(only("Survival").rootId()).isEqualTo(before.rootId());
+        // As persistent as if it had always been: it waits for its root.
+        var root = core.view().requireRoot(before.rootId());
+        nodes.lose(root);
+        eventually(() -> only("Survival").state() == InstanceState.LOST);
+        for (int i = 0; i < 60; i++) {
+            tick();
+        }
+        assertThat(only("Survival").id()).isEqualTo(before.id());
+        assertThat(a).isNotNull();
+    }
+
+    @Test
+    void aServerThatWasUnreachableIsKeptBeforeItIsStopped() {
+        var a = addRoot("a");
+        addGroup("Survival", "\"minServers\":1,\"recovery\":{\"onRootFailure\":\"WAIT\"}");
+        eventuallyRunning("Survival", 1);
+        var server = only("Survival");
+        nodes.lose(a);
+        eventually(() -> only("Survival").state() == InstanceState.LOST);
+        setPersistent("Survival", true, false);
+        core.instances().restart(server);
+        tick();
+        assertThat(only("Survival").persistent()).as("nobody has told the node yet").isFalse();
+        nodes.received.clear();
+        nodes.connect(a);
+        eventually(() -> received().stream().anyMatch(NodeMessages.StartInstance.class::isInstance));
+        var order = received().stream().map(Object::getClass).toList();
+        assertThat(order.indexOf(NodeMessages.KeepFiles.class)).isNotNegative().isLessThan(order.indexOf(NodeMessages.StopInstance.class));
+        assertThat(lastStart().persistent()).isTrue();
+    }
+
+    @Test
+    void stoppedServersFollowAGroupThatBecomesPersistent() {
+        addRoot("a");
+        addGroup("Survival", "\"maxServers\":2");
+        var server = core.instances().create(InstanceKind.SERVER, new CreateInstanceRequest("Survival", null, 1, true)).getFirst();
+        eventuallyRunning("Survival", 1);
+        core.instances().stop(server, false);
+        eventually(() -> only("Survival").state() == InstanceState.STOPPED);
+        setPersistent("Survival", true, false);
+        eventually(() -> only("Survival").persistent());
+        core.instances().start(server);
+        eventuallyRunning("Survival", 1);
+        assertThat(lastStart().persistent()).isTrue();
+    }
+
+    @Test
+    void filesAreSetAsideBeforeTheNextStartWhenAGroupIsNoLongerPersistent() {
+        addRoot("a");
+        addGroup("Survival", "\"minServers\":1,\"persistent\":true,\"maxServers\":3");
+        eventuallyRunning("Survival", 1);
+        var server = only("Survival");
+        assertThatThrownBy(() -> setPersistent("Survival", false, false)).hasMessageContaining("setFilesAside=true").hasMessageContaining("1 of its instances");
+        assertThat(core.groups().get(InstanceKind.SERVER, "Survival").persistent()).isTrue();
+        setPersistent("Survival", false, true);
+        for (int i = 0; i < 10; i++) {
+            tick();
+        }
+        assertThat(only("Survival")).as("nothing happens before the next start").isEqualTo(server);
+        // Neither a drain nor a smaller group may delete what is still there.
+        core.roots().setState("a", RootState.DRAINING);
+        tick();
+        tick();
+        assertThat(only("Survival")).isEqualTo(server);
+        core.roots().setState("a", RootState.ENABLED);
+        core.groups().setManualCount(InstanceKind.SERVER, "Survival", 0);
+        tick();
+        tick();
+        assertThat(only("Survival")).isEqualTo(server);
+        core.groups().setManualCount(InstanceKind.SERVER, "Survival", null);
+
+        nodes.received.clear();
+        core.instances().restart(server);
+        eventually(() -> received().stream().anyMatch(NodeMessages.StartInstance.class::isInstance));
+        var order = received().stream().map(Object::getClass).toList();
+        assertThat(received()).contains(new NodeMessages.SetFilesAside(server.id(), server.name()));
+        assertThat(order.indexOf(NodeMessages.SetFilesAside.class)).isLessThan(order.indexOf(NodeMessages.StartInstance.class));
+        assertThat(lastStart().persistent()).isFalse();
+        eventuallyRunning("Survival", 1);
+        assertThat(only("Survival").persistent()).isFalse();
+        assertThat(received()).noneMatch(NodeMessages.DeleteInstance.class::isInstance);
+    }
+
+    @Test
+    void aSwitchBackBeforeTheNextStartChangesNothing() {
+        addRoot("a");
+        addGroup("Survival", "\"minServers\":1,\"persistent\":true");
+        eventuallyRunning("Survival", 1);
+        var server = only("Survival");
+        setPersistent("Survival", false, true);
+        tick();
+        setPersistent("Survival", true, false);
+        core.instances().restart(server);
+        eventually(() -> received().stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
+        assertThat(lastStart().persistent()).isTrue();
+        assertThat(received()).noneMatch(NodeMessages.SetFilesAside.class::isInstance);
+    }
+
+    @Test
+    void aLostServerThatStillHasFilesIsNotReplaced() {
+        var a = addRoot("a");
+        addRoot("b");
+        addGroup("Survival", "\"minServers\":1,\"persistent\":true,\"placement\":{\"roots\":[\"a\"]}");
+        eventuallyRunning("Survival", 1);
+        var server = only("Survival");
+        setPersistent("Survival", false, true);
+        nodes.lose(a);
+        eventually(() -> only("Survival").state() == InstanceState.LOST);
+        for (int i = 0; i < 60; i++) {
+            tick();
+        }
+        assertThat(only("Survival").id()).isEqualTo(server.id());
+        assertThat(only("Survival").persistent()).isTrue();
+    }
+
+    @Test
+    void agentsThatCannotKeepFilesPreventTheSwitch() {
+        var a = addRoot("a");
+        addGroup("Survival", "\"minServers\":1");
+        eventuallyRunning("Survival", 1);
+        nodes.outdated = true;
+        assertThatThrownBy(() -> setPersistent("Survival", true, false)).hasMessageContaining("node agent on a is too old");
+        assertThat(core.groups().get(InstanceKind.SERVER, "Survival").persistent()).isFalse();
+        // One that was away during the switch must not block the server for ever.
+        nodes.lose(a);
+        eventually(() -> only("Survival").state() == InstanceState.LOST);
+        setPersistent("Survival", true, false);
+        nodes.connect(a);
+        core.instances().restart(only("Survival"));
+        eventually(() -> received().stream().filter(NodeMessages.StartInstance.class::isInstance).count() == 2);
+        assertThat(lastStart().persistent()).isTrue();
+        // The other direction waits for the upgrade, and says so.
+        setPersistent("Survival", false, true);
+        core.instances().restart(only("Survival"));
+        eventually(() -> only("Survival").lastError() != null && only("Survival").lastError().contains("Upgrade the node agent on a"));
+        assertThat(only("Survival").persistent()).isTrue();
+        nodes.outdated = false;
+        eventuallyRunning("Survival", 1);
+        assertThat(lastStart().persistent()).isFalse();
     }
 
     @Test
