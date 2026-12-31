@@ -59,6 +59,7 @@ public final class ControllerCore implements AutoCloseable {
     private final MonitoringService monitoring;
     private final BackupService backups;
     private final Diagnostics diagnostics;
+    private final CloudApi api;
     private final NodeEvents nodeEvents;
     private final ControlPlane controlPlane;
     private final Reconciler reconciler;
@@ -97,8 +98,9 @@ public final class ControllerCore implements AutoCloseable {
         reconciler = new Reconciler(instanceRepository, groupRepository, instances, view, state, new Scheduler(scorers), templates, settings, gateway,
             workers, options.cluster(), clock);
         backends = new BackendDirectory(instanceRepository, groupRepository, rootRepository, state, gateway);
+        api = new CloudApi(this, groupRepository);
         nodeEvents = new NodeEvents(rootRepository, instanceRepository, state, view, instances, players, templates, backends, consoles, settings,
-            gateway, events, backups);
+            gateway, events, backups, api);
         controlPlane = new ControlPlane(state, rootRepository, instances, reconciler, new ScalingEngine(groupRepository, instanceRepository, state, clock),
             backends, players, monitoring, backups, accounts, audit, playerRepository, options.cluster(), workers);
     }
@@ -182,6 +184,11 @@ public final class ControllerCore implements AutoCloseable {
 
     public Diagnostics diagnostics() {
         return diagnostics;
+    }
+
+    /** What plugins and modules can do with players, servers and groups. */
+    public CloudApi api() {
+        return api;
     }
 
     public NodeEvents nodeEvents() {

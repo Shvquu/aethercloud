@@ -1,5 +1,8 @@
 package cloud.aether.module.testing;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
 import cloud.aether.api.model.AlertView;
 import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.CloudEvent;
@@ -50,6 +53,10 @@ public final class TestModuleContext implements ModuleContext {
     public final List<String> events = new CopyOnWriteArrayList<>();
     /** Commands to instances, such as {@code stop Lobby-1}. */
     public final List<String> commands = new CopyOnWriteArrayList<>();
+    /** What {@link #playerAPI}, {@link #serverAPI} and {@link #groupAPI} return: stand-ins of the test, for example mocks. */
+    public PlayerAPI players;
+    public ServerAPI servers;
+    public GroupAPI groups;
     private final JsonNode config;
     private final List<Consumer<CloudEvent>> listeners = new CopyOnWriteArrayList<>();
     private final Map<String, Runnable> tasks = new ConcurrentHashMap<>();
@@ -145,6 +152,28 @@ public final class TestModuleContext implements ModuleContext {
     @Override
     public void resolveAlert(String rule, String subject) {
         alerts.remove(rule);
+    }
+
+    @Override
+    public PlayerAPI playerAPI() {
+        return given(players, "players");
+    }
+
+    @Override
+    public ServerAPI serverAPI() {
+        return given(servers, "servers");
+    }
+
+    @Override
+    public GroupAPI groupAPI() {
+        return given(groups, "groups");
+    }
+
+    private static <T> T given(T value, String field) {
+        if (value == null) {
+            throw new AssertionError("The test has to set the field " + field + " of TestModuleContext first");
+        }
+        return value;
     }
 
     @Override

@@ -4,6 +4,8 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
+- **Notifications**: players with the permission `aether.notify` see in the chat when a server starts or stops. The texts can be changed, see [VELOCITY.md](documentation/VELOCITY.md#notifications).
+- Fixed: while a node agent restarted, its proxies forgot the servers of the network for a moment, and players could not join.
 - **One command** installs everything on Debian or Ubuntu: `curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash`. It works with release 1.0.0, too.
 - **Backups of persistent servers**: by hand or on a schedule, while players are on the server, in the dashboard, with `aether backup`, the REST API and the SDK. A backup is checked before it is restored, the files it replaces are
   backed up first, and it stays when its server is deleted. Archives can lie on another disk or a network share, see [NODE.md](documentation/NODE.md#backups-of-persistent-servers). Upgrade the nodes, too.
@@ -16,6 +18,9 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
   the player list, several texts for the server list and others during maintenance, and own messages, also for each server group, see [VELOCITY.md](documentation/VELOCITY.md#maintenance).
   **Changed**: when maintenance of a group begins, players without `aether.maintenance.bypass` have to leave: those on servers go to the fallback groups, those on proxies are disconnected.
   `kick-at-maintenance: false` lets them stay as before. Upgrade the nodes, too.
+- **PlayerAPI, ServerAPI and GroupAPI** for plugins on Paper and Velocity and for modules: control players, servers and groups of the whole network, with every setting, see
+  [BRIDGE.md](documentation/BRIDGE.md#playerapi-serverapi-and-groupapi). `plugin-permissions` of a group says what its plugins may do; by default they can only read. The API of 1.0.0 stays as it is.
+- **Messages to players** in the chat, above the hotbar and as title, sending players to the best server of a group, and changing single settings of a group with `PATCH`, in the REST API and the SDK. Upgrade the nodes, too.
 
 ## 1.0.0 (31 December 2026)
 

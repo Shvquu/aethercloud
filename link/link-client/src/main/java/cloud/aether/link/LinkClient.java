@@ -1,8 +1,10 @@
 package cloud.aether.link;
 
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.common.AetherException;
 import cloud.aether.common.AetherVersion;
 import cloud.aether.common.ErrorCode;
+import cloud.aether.protocol.CloudCalls;
 import cloud.aether.protocol.Connection;
 import cloud.aether.protocol.Dispatcher;
 import cloud.aether.protocol.Outbox;
@@ -26,6 +28,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 
 /**
@@ -36,6 +41,10 @@ public final class LinkClient implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(LinkClient.class);
     private static final Duration STATUS_INTERVAL = Duration.ofSeconds(2);
     private static final int SNAPSHOT_EVERY = 15;
+    /** More than this at a time wait here, so that a plugin that loops over all players does not run into the limit of the node. */
+    private static final int MAX_CALLS = 16;
+    /** Longer than any operation of the controller, whose answer says more than a timeout. */
+    private static final Duration CALL_TIMEOUT = Duration.ofSeconds(100);
 
     /** What the node may ask of the plugin. Called on threads of the client, never on the server's main thread. */
     public interface Handler {
@@ -67,6 +76,16 @@ public final class LinkClient implements AutoCloseable {
         default CompletableFuture<Void> send(UUID player, String server) {
             return CompletableFuture.failedFuture(new AetherException(ErrorCode.UNSUPPORTED, "Only proxies can send players to servers"));
         }
+
+        /** @param server what the controller would choose, for proxies that do not choose themselves */
+        default CompletableFuture<Void> sendToGroup(UUID player, String group, String server) {
+            return send(player, server);
+        }
+
+        /** Players who are not here are left out. */
+        default void show(List<UUID> players, PlayerMessage message) {
+            throw new AetherException(ErrorCode.UNSUPPORTED, "This server cannot show messages");
+        }
     }
 
     private final String host;
@@ -77,6 +96,8 @@ public final class LinkClient implements AutoCloseable {
     private final Handler handler;
     private final Backends.View backends = new Backends.View();
     private final Outbox outbox = new Outbox(5_000);
+    private final ExecutorService callers = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("aether-call-", 0).factory());
+    private final Semaphore calls = new Semaphore(MAX_CALLS);
     private volatile LinkMessages.InstanceInfo instance;
     private volatile Connection current;
     private volatile boolean welcomed;
@@ -143,6 +164,25 @@ public final class LinkClient implements AutoCloseable {
     public boolean publish(String channel, String targetGroup, String targetInstance, JsonNode payload) {
         var connection = current;
         return connection != null && connection.send(new NodeMessages.CloudMessage(instanceId, channel, targetGroup, targetInstance, payload));
+    }
+
+    /**
+     * Asks the controller for something on behalf of a plugin, see {@link CloudCalls}. The result completes on a thread of its own, which
+     * plugins may block without holding up the connection.
+     */
+    public CompletableFuture<JsonNode> call(String operation, JsonNode arguments) {
+        return CompletableFuture.supplyAsync(() -> {
+            calls.acquireUninterruptibly();
+            try {
+                var connection = current;
+                if (connection == null) {
+                    throw new AetherException(ErrorCode.NODE_UNAVAILABLE, "The node agent is not reachable at the moment");
+                }
+                return connection.request(new LinkMessages.CloudCall(operation, arguments), NodeMessages.CloudResult.class, CALL_TIMEOUT).join().value();
+            } finally {
+                calls.release();
+            }
+        }, callers);
     }
 
     private void run() {
@@ -220,10 +260,7 @@ public final class LinkClient implements AutoCloseable {
 
     private Dispatcher<Connection> dispatcher() {
         return new Dispatcher<Connection>()
-            .onEvent(Backends.Snapshot.class, (c, m) -> {
-                backends.apply(m);
-                handler.backendsChanged(backends.snapshot());
-            })
+            .onEvent(Backends.Snapshot.class, (c, m) -> accept(m))
             .onEvent(Backends.Delta.class, (c, m) -> {
                 if (backends.apply(m)) {
                     handler.backendsChanged(backends.snapshot());
@@ -238,15 +275,25 @@ public final class LinkClient implements AutoCloseable {
             .onRequest(LinkMessages.StopNotice.class, (c, m) -> handler.stopping(m.reason(), m.seconds()))
             .onEvent(LinkMessages.Command.class, (c, m) -> handler.command(m.command()))
             .onEvent(NodeMessages.CloudMessage.class, (c, m) -> handler.message(m))
-            .onRequest(LinkMessages.SendPlayer.class, (c, m) -> handler.send(m.uuid(), m.server()))
+            .onRequest(LinkMessages.SendPlayer.class, (c, m) -> m.group() == null ? handler.send(m.uuid(), m.server())
+                : handler.sendToGroup(m.uuid(), m.group(), m.server()))
+            .onRequest(LinkMessages.ShowMessage.class, (c, m) -> {
+                handler.show(m.players(), m.message());
+                return null;
+            })
             .onRequest(LinkMessages.KickPlayer.class, (c, m) -> handler.kick(m.uuid(), m.reason()));
     }
 
     private void resync(Connection connection) {
-        connection.request(new LinkMessages.QueryServers(), Backends.Snapshot.class).thenAccept(snapshot -> {
+        connection.request(new LinkMessages.QueryServers(), Backends.Snapshot.class).thenAccept(this::accept);
+    }
+
+    /** An agent that has just started knows no servers until the controller has answered. That does not mean that there are none. */
+    private void accept(Backends.Snapshot snapshot) {
+        if (snapshot.revision() >= 0) {
             backends.apply(snapshot);
             handler.backendsChanged(backends.snapshot());
-        });
+        }
     }
 
     /** Waits up to {@code timeout} for pending player events and ends the connection. For the shutdown of a server only. */

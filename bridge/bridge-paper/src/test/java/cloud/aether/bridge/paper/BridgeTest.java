@@ -1,5 +1,6 @@
 package cloud.aether.bridge.paper;
 
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.api.model.RoutingSpec;
 import cloud.aether.bridge.api.event.AetherEvent;
 import cloud.aether.bridge.api.event.ServerOfflineEvent;
@@ -9,10 +10,15 @@ import cloud.aether.bridge.api.event.ServerUpdatedEvent;
 import cloud.aether.link.PlayerChannel;
 import cloud.aether.protocol.message.Backends;
 import cloud.aether.protocol.message.LinkMessages;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -121,5 +127,18 @@ class BridgeTest {
         assertThat(PlayerChannel.decode(request.encode())).isEqualTo(request);
         assertThatThrownBy(() -> PlayerChannel.decode(new byte[] {1, 0, 3, 'x', 'y', 'z'})).isInstanceOf(IOException.class);
         assertThatThrownBy(() -> PlayerChannel.decode(new byte[0])).isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void showsMessagesWithAndWithoutMarkup() {
+        var player = org.mockito.Mockito.mock(Audience.class);
+        Messages.show(player, new PlayerMessage("<red>Hello", null, new PlayerMessage.Title(null, "Below", 0, 2_000, 0)));
+        org.mockito.Mockito.verify(player).sendMessage(Component.text("Hello", NamedTextColor.RED));
+        org.mockito.Mockito.verify(player).showTitle(Title.title(Component.empty(), Component.text("Below"),
+            Title.Times.times(Duration.ZERO, Duration.ofSeconds(2), Duration.ZERO)));
+        // Legacy codes are refused by MiniMessage and must not hide the text.
+        Messages.show(player, PlayerMessage.actionBar("\u00a7cOld"));
+        org.mockito.Mockito.verify(player).sendActionBar(Component.text("\u00a7cOld"));
+        org.mockito.Mockito.verifyNoMoreInteractions(player);
     }
 }

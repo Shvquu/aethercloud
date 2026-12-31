@@ -16,6 +16,7 @@ It uses only the public API of Velocity. Each release is checked against Velocit
 - [Messages](#messages)
 - [Player forwarding](#player-forwarding)
 - [Commands and permissions](#commands-and-permissions)
+- [Notifications](#notifications)
 - [Settings](#settings)
 - [API for plugins](#api-for-plugins)
 
@@ -182,6 +183,8 @@ messages:
 | `unavailable` | The server or group that the player asked for cannot be reached | `<server>` | |
 | `already-there` | `/hub` in the lobby | | |
 | `restart` | The proxy stops and cannot hand the player over | | |
+| `server-started` | A server is running, for players with [`aether.notify`](#notifications) | `<server>` | |
+| `server-stopped` | A server is not running any more, for the same players | `<server>` | |
 
 The text of the server group comes first, then the one of the proxy group, then `message.<name>` of the [settings](#settings).
 
@@ -201,6 +204,27 @@ every server and proxy, so whoever may read those can see it, see [SECURITY.md](
 `aether.maintenance.bypass` lets a player join what is in maintenance. Permissions come from a permissions plugin on the proxy, such as
 LuckPerms.
 
+## Notifications
+
+Players with the permission `aether.notify` get a message in the chat, wherever they are in the network, when a server
+
+- **starts**: it is running and players can join it, or
+- **stops**: on purpose, because it is no longer needed, after a crash, or because its root failed.
+
+A restart shows as both. What already runs when a proxy starts is not announced, and proxies are not announced at all.
+
+With LuckPerms on the proxy, `/lpv group team permission set aether.notify true` gives it to the group `team`.
+
+`server-started` and `server-stopped` in the [messages](#messages) of the proxy group replace the texts. An empty one turns that message off:
+
+```yaml
+name: Proxy
+type: VELOCITY
+messages:
+  server-started: "<gray>[<green>+</green>] <server>"
+  server-stopped: ""
+```
+
 ## Settings
 
 Texts are best set in the [group](#messages), where they take effect at once. What is below them and the other settings are in
@@ -211,7 +235,7 @@ Texts are best set in the [group](#messages), where they take effect at once. Wh
 | `hub.commands` | `hub, lobby` | Empty turns the commands off |
 | `ping.network-players` | `true` | Show the players of the whole network in the server list instead of those of this proxy |
 | `ping.maintenance` | a text | Server list during maintenance of the proxy group without `maintenance-motd`. Empty keeps the normal one |
-| `message.maintenance`, `message.server-maintenance`, `message.no-server`, `message.moved`, `message.kicked`, `message.already-there`, `message.unavailable`, `message.restart` | texts | Used where no group has such a [message](#messages) |
+| `message.maintenance`, `message.server-maintenance`, `message.no-server`, `message.moved`, `message.kicked`, `message.already-there`, `message.unavailable`, `message.restart`, `message.server-started`, `message.server-stopped` | texts | Used where no group has such a [message](#messages) |
 
 Other settings of `velocity.toml` go into `properties` of the group, such as `advanced.compression-level`, or into a template. AETHER sets
 `bind` and player forwarding itself.
@@ -233,3 +257,6 @@ aether.registerStrategy("party", (candidates, request) -> candidates.stream()
 ```
 
 The strategy must be registered on every proxy. A group whose strategy a proxy does not know uses `lowest-players` there.
+
+`getPlayerAPI()`, `getServerAPI()` and `getGroupAPI()` control the whole network, see [BRIDGE.md](BRIDGE.md#playerapi-serverapi-and-groupapi). What plugins on the
+proxies may do is `plugin-permissions` of the proxy group.

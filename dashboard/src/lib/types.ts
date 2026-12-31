@@ -262,6 +262,8 @@ export interface Group {
   messages?: Record<string, string>;
   /** Only for proxy groups. */
   proxy?: ProxyLook;
+  /** What plugins on the instances may do through PlayerAPI, ServerAPI and GroupAPI. */
+  pluginPermissions?: string[];
 }
 
 export interface Motd {
