@@ -126,7 +126,7 @@ Other settings of `velocity.toml` go into `properties` of the group, such as `mo
 
 ## API for plugins
 
-`compileOnly("cloud.aether:aether-proxy-api:VERSION")`, from the [same repository](BRIDGE.md#api-for-plugins) as the bridge API, and
+`compileOnly("cloud.aether:aether-proxy-api:VERSION")`, from [AETHER's repository](LIBRARIES.md) for Gradle and Maven, and
 `@Plugin(dependencies = @Dependency(id = "aether-proxy"))`.
 
 ```java

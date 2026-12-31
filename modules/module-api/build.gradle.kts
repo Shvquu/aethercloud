@@ -11,5 +11,3 @@ dependencies {
     api(project(":api:api-models"))
     api(libs.slf4j.api)
 }
-
-dependencies { "testFixturesImplementation"(platform(libs.spring.boot.bom)) }

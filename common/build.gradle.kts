@@ -1,7 +1,8 @@
 plugins { id("aether.published") }
 
+description = "What the AETHER libraries share: JSON, errors, versions"
+
 dependencies {
-    api(platform(libs.spring.boot.bom))
     api(libs.jackson.databind)
     api(libs.slf4j.api)
     implementation(libs.jackson.yaml)

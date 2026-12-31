@@ -1,0 +1,97 @@
+name: Libraries
+# Publishes the libraries to a Maven repository that needs no account: https://shvquu.github.io/aethercloud
+# Every tested commit on main becomes a snapshot, every release a version. Started by hand, it only puts the branch "maven" on GitHub Pages.
+# It runs after the other workflows and not in them because GitHub Pages accepts deployments from the main branch only, not from tags.
+on:
+  workflow_run:
+    workflows: [Build, Release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Add to the repository
+    # Only what was pushed to this repository. A pull request from a fork can have a branch called main, too.
+    if: >-
+      github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && (github.event.workflow_run.name == 'Release' || github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      WORKFLOW: ${{ github.event.workflow_run.name }}
+      REF: ${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: ./.github/actions/setup
+      - name: Find the version
+        run: |
+          if [[ $WORKFLOW == Release ]]; then
+              version=${REF#v}
+              [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ && $version != *-SNAPSHOT ]]
+          else
+              version=$(sed -n 's/^version=//p' gradle.properties)
+              [[ $version == *-SNAPSHOT ]]
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish to the branch maven
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/push-libraries.sh "$VERSION"
+
+  pages:
+    name: Is GitHub Pages on?
+    needs: publish
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      source: ${{ steps.pages.outputs.source }}
+    steps:
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type) || source=none
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+          if [[ $source != workflow ]]; then
+              echo "::warning title=GitHub Pages is off::Choose 'GitHub Actions' as the source in Settings > Pages, then run this workflow by hand."
+          fi
+
+  deploy:
+    name: Put on GitHub Pages
+    needs: pages
+    if: ${{ !cancelled() && needs.pages.outputs.source == 'workflow' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # A deployment always has everything on the branch, so a newer one can take the place of one that waits.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: maven
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -47,6 +47,7 @@ tasks.register("runtimeDependencies") {
             attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) }
         }
         dependencies.add(resolved.name, project(path))
+        dependencies.add(resolved.name, dependencies.platform(libs.spring.boot.bom))
         libraries.addAll(resolved.incoming.resolutionResult.rootComponent.map { root ->
             val seen = linkedSetOf<ResolvedComponentResult>()
             fun visit(component: ResolvedComponentResult) {

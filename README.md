@@ -56,6 +56,17 @@ aether monitor
 
 [INSTALLATION.md](documentation/INSTALLATION.md) has the details: HTTPS, more machines, Docker, upgrades and backups.
 
+## Build with it
+
+The APIs for plugins and modules and the Java SDK are in a public Maven repository, without an account or token:
+
+```kotlin
+repositories { maven("https://shvquu.github.io/aethercloud") }
+dependencies { compileOnly("cloud.aether:aether-bridge-api:VERSION") }
+```
+
+[LIBRARIES.md](documentation/LIBRARIES.md) shows all libraries, with Gradle and Maven.
+
 ## Documentation
 
 | Run it | Use it | Build on it |
@@ -64,7 +75,8 @@ aether monitor
 | [Controller](documentation/CONTROLLER.md) | [Command line](documentation/CLI.md) | [REST API and events](documentation/API.md) |
 | [Node agent](documentation/NODE.md) | [Velocity and AETHER-Proxy](documentation/VELOCITY.md) | [SDK and modules](documentation/DEVELOPMENT.md) |
 | [Security](documentation/SECURITY.md) | [Cloudflare](documentation/CLOUDFLARE.md) | [API for plugins](documentation/BRIDGE.md) |
-| [Troubleshooting](documentation/TROUBLESHOOTING.md) | [Changelog](CHANGELOG.md) | [Decision records](documentation/adr/README.md) |
+| [Troubleshooting](documentation/TROUBLESHOOTING.md) | [Changelog](CHANGELOG.md) | [Libraries for Gradle and Maven](documentation/LIBRARIES.md) |
+| | | [Decision records](documentation/adr/README.md) |
 
 [Project status](PROJECT_STATUS.md) · [Contributing](CONTRIBUTING.md)
 

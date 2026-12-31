@@ -17,12 +17,17 @@ java {
 
 base.archivesName.set("aether-" + project.name)
 
+// Chooses the versions of libraries for this build only. As a dependency it would reach everyone who uses a published library, and
+// change the versions of their Spring, Jackson and hundreds more.
+val versions = configurations.create("versions") {
+    isCanBeConsumed = false
+    isCanBeResolved = false
+}
+configurations.matching { it.name.endsWith("Classpath", ignoreCase = true) || it.name.endsWith("annotationProcessor", ignoreCase = true) }
+    .configureEach { extendsFrom(versions) }
+
 dependencies {
-    val bom = platform(libs.findLibrary("spring-boot-bom").get())
-    implementation(bom)
-    annotationProcessor(bom)
-    testImplementation(bom)
-    testRuntimeOnly(bom)
+    versions(platform(libs.findLibrary("spring-boot-bom").get()))
     testImplementation(libs.findLibrary("junit-jupiter").get())
     testImplementation(libs.findLibrary("assertj").get())
     testRuntimeOnly(libs.findLibrary("junit-launcher").get())

@@ -31,7 +31,7 @@ under *Next development tasks*.
 | Templates | Versions, inheritance, placeholders, rolling update with automatic return, central, local or from HTTPS |
 | Access | Roles, permissions, tokens with scopes, expiry and fixed addresses, limits, audit log |
 | Clients | Dashboard, CLI with JSON output and completion, SDK, WebSocket events, Prometheus |
-| Extension | Controller modules, routing strategies, plugin APIs |
+| Extension | Controller modules, routing strategies, plugin APIs; libraries in a public Maven repository |
 | Operation | Installers for Debian and Ubuntu, upgrade with automatic return, backup and restore, images, standby controllers |
 
 ## Missing features
@@ -54,14 +54,16 @@ None at the moment.
 | Player connections through real Velocity 3.4 and 4.4 | pass |
 | Dashboard in Chrome with accessibility checks | pass |
 | Installing, upgrading, backup and restore on Ubuntu 22.04 and 24.04, Debian 12 and 13; container images | pass |
+| Libraries used from a Gradle and a Maven project | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |
 | Load: 50 roots, 1,500 servers, 15,000 players, simulated | [results](documentation/CONTROLLER.md#size) |
 | **Not tested yet** | Real Paper servers (the workflow *Real Paper servers* is ready, but the person who starts it has to accept the Minecraft EULA); the real Cloudflare API, only an imitation of it |
 
 ## Next development tasks
 
-1. Start the workflow *Real Paper servers* and correct what it finds.
-2. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
-3. Choose a license. Without one, nobody else may use or change the code.
-4. Publish `v0.1.0` by pushing the tag, see [DEVELOPMENT.md](documentation/DEVELOPMENT.md#releases).
-5. After that: backups of persistent servers, separation of servers on one root, a type for Folia.
+1. Choose *GitHub Actions* under *Settings > Pages* and run the workflow *Libraries*, which puts the Maven repository online.
+2. Start the workflow *Real Paper servers* and correct what it finds.
+3. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
+4. Choose a license. Without one, nobody else may use or change the code.
+5. Publish `v0.1.0` by pushing the tag, see [DEVELOPMENT.md](documentation/DEVELOPMENT.md#releases).
+6. After that: backups of persistent servers, separation of servers on one root, a type for Folia.

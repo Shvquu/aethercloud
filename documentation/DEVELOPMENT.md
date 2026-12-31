@@ -40,6 +40,7 @@ To try things, `./gradlew :tests:e2e:stack` starts a controller, two nodes and s
 | `dashboard/e2e` | The dashboard in a browser, including accessibility |
 | `tests/install/run.sh ubuntu:24.04` | Installs, upgrades, backs up, restores and restarts a fresh machine (a container with systemd) |
 | `tests/install/docker.sh` | The same for the container images |
+| `tests/libraries/run.sh` | Publishes the libraries to a directory, and uses them from a project with Gradle and one with Maven |
 
 | Variable | |
 | --- | --- |
@@ -117,7 +118,7 @@ Update the documentation in the same change. `./gradlew :cli:test -PupdateDocume
 ## SDK
 
 ```kotlin
-implementation("cloud.aether:aether-sdk:VERSION")   // from GitHub Packages, see BRIDGE.md
+implementation("cloud.aether:aether-sdk:VERSION")   // see LIBRARIES.md
 ```
 
 ```java
@@ -181,7 +182,7 @@ public final class WebhookModule implements AetherModule {
 If `onEnable` throws an exception, the module stays off and its message is shown to the administrator. When a module is disabled, the controller ends everything it got from the context; `onDisable`
 closes the rest.
 
-Copy the jar to `/opt/aether/modules`, restart the controller, and enable the module in the dashboard or with `aether module enable webhook`. A module
+Compile against `aether-module-api` from [AETHER's repository](LIBRARIES.md). Copy the jar to `/opt/aether/modules`, restart the controller, and enable the module in the dashboard or with `aether module enable webhook`. A module
 runs inside the controller with all its rights, so install only what you trust.
 [`examples/module-example`](../examples/module-example/src) is a complete module with tests; `TestModuleContext`, from the test fixtures of
 `module-api`, stands in for the controller there.
@@ -194,5 +195,8 @@ runs inside the controller with all its rights, so install only what you trust.
 The workflow *Release* then builds and tests everything, installs the result on a fresh machine, and publishes the archives, container images for amd64 and arm64, and the libraries.
 Versions follow [Semantic Versioning](https://semver.org) for the REST API, the Java APIs, the command line and the configuration.
 A tag with a suffix, such as `v1.0.0-beta.1`, becomes a pre-release.
+
+The workflow *Libraries* then adds the libraries to the [Maven repository](LIBRARIES.md) on GitHub Pages, as it does with a snapshot after each change of `main`. The repository is the branch `maven`,
+which only this workflow writes. In a copy of the project, choose *GitHub Actions* once under *Settings > Pages*, and run the workflow by hand.
 
 To build the same archives yourself: `./gradlew dist -Pversion=1.0.0`, then see `build/dist`.
