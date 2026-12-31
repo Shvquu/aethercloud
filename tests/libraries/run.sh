@@ -29,4 +29,5 @@ builds=$(find "$work/repository/cloud/aether/aether-sdk/0.0.2-SNAPSHOT" -name '*
 [[ $builds == 3 ]] || { echo "$builds builds of the snapshot are kept instead of 3." >&2; exit 1; }
 use 0.0.2-SNAPSHOT
 [[ -d $work/repository/cloud/aether/aether-sdk/$version ]]
+cmp scripts/get.sh "$work/repository/install.sh"
 du -sh "$work/repository"

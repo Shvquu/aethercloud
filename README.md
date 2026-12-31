@@ -29,22 +29,19 @@ with the proxies, adds more when players come, and replaces them when a machine 
 
 ## Start
 
-On the machine for the controller, with an archive from the [releases](https://github.com/Shvquu/aethercloud/releases):
+One command on Debian or Ubuntu installs everything: the controller with its dashboard and database, and the node agent that runs servers on this machine.
 
 ```sh
-tar -xzf aether-controller-*.tar.gz && cd aether-controller-*/
-sudo ./install.sh --advertise cloud.example.com:7420
-sudo cat /var/lib/aether-controller/initial-admin-password
+curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash
 ```
 
-Open the dashboard, add a root server, and run on that machine, which can be the same one:
+It ends with the address of the dashboard and where the first password is. For more machines, add a root in the dashboard and run on each:
 
 ```sh
-tar -xzf aether-node-*.tar.gz && cd aether-node-*/
-sudo ./install.sh --controller cloud.example.com:7420
+curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash -s -- --controller cloud.example.com:7420
 ```
 
-Both are also in one file, `aether-<version>.zip`, as the directories `controller` and `node`.
+To install [from an archive](documentation/INSTALLATION.md#controller) instead, take one from the [releases](https://github.com/Shvquu/aethercloud/releases).
 
 Then create a lobby and a proxy:
 
