@@ -200,6 +200,10 @@ The workflow *Release* then builds and tests everything, installs the result on 
 Versions follow [Semantic Versioning](https://semver.org) for the REST API, the Java APIs, the command line and the configuration.
 A tag with a suffix, such as `v1.0.0-beta.1`, becomes a pre-release.
 
+**A version is published once.** To correct something, raise the number and push a new tag. Do not delete or move the tag of a release: GitHub then takes the release away, `install.sh` and `aether update`
+find no download, and the libraries of that version cannot be replaced. The workflow stops at its first step, before it publishes anything, when the version already has a release or libraries.
+When a release breaks off after its libraries were published, continue with the next number, too.
+
 The workflow *Libraries* then adds the libraries to the [Maven repository](LIBRARIES.md) on GitHub Pages, as it does with a snapshot after each change of `main`. The repository is the branch `maven`,
 which only this workflow writes. `scripts/get.sh` is published there as `install.sh`. In a copy of the project, choose *GitHub Actions* once under *Settings > Pages*, and run the workflow by hand.
 
