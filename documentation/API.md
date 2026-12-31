@@ -9,7 +9,7 @@ The dashboard, the command line and the SDK all use this API, so everything they
 
 ## Sign in
 
-Programs use an API token. Create one in the dashboard under *Users & tokens*, or with the command line:
+Programs use an API token. Create one in the dashboard under *API Management*, or with the command line:
 
 ```console
 $ aether token create backup-script --scope instances.read --scope instances.write --allow-ip 203.0.113.0/24 --expires-in-days 90
@@ -111,7 +111,7 @@ continues in the background, and 204 without a body.
 | `GET /audit` | `?actor&action&before&limit` → `{items, next}`. `action` finds parts of it, such as `servers`. Pass `next` as `before` for older entries | `audit.read` |
 
 Nobody can hand out permissions they do not have, neither through a role nor a token nor a new account.
-The built-in roles `administrator`, `operator` and `viewer` cannot be changed.
+The built-in roles `administrator`, `operator`, `support` and `viewer` cannot be changed.
 
 ### Root servers and nodes
 
