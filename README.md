@@ -44,6 +44,8 @@ tar -xzf aether-node-*.tar.gz && cd aether-node-*/
 sudo ./install.sh --controller cloud.example.com:7420
 ```
 
+Both are also in one file, `aether-<version>.zip`, as the directories `controller` and `node`.
+
 Then create a lobby and a proxy:
 
 ```sh

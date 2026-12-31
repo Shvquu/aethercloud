@@ -193,6 +193,7 @@ runs inside the controller with all its rights, so install only what you trust.
 2. Push a tag such as `v1.0.0`.
 
 The workflow *Release* then builds and tests everything, installs the result on a fresh machine, and publishes the archives, container images for amd64 and arm64, and the libraries.
+`aether-1.0.0.zip` on the page of the release has everything in one file: the directories `controller`, `node` and `cli`, built from the commit of the tag.
 Versions follow [Semantic Versioning](https://semver.org) for the REST API, the Java APIs, the command line and the configuration.
 A tag with a suffix, such as `v1.0.0-beta.1`, becomes a pre-release.
 
