@@ -1,5 +1,8 @@
 package cloud.aether.controller.api;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
 import cloud.aether.api.model.AlertView;
 import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.CloudEvent;
@@ -29,6 +32,7 @@ import cloud.aether.module.Documents;
 import cloud.aether.module.ModuleContext;
 import cloud.aether.module.ModuleDescriptor;
 import cloud.aether.module.ModuleRequest;
+import cloud.aether.protocol.CloudCalls;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -418,6 +422,25 @@ class ModuleHost {
         }
 
         @Override
+        public PlayerAPI playerAPI() {
+            return calls().players();
+        }
+
+        @Override
+        public ServerAPI serverAPI() {
+            return calls().servers();
+        }
+
+        @Override
+        public GroupAPI groupAPI() {
+            return calls().groups();
+        }
+
+        private CloudCalls calls() {
+            return core.api().forModule(descriptor.id());
+        }
+
+        @Override
         public Documents documents(String collection) {
             var repository = core.modules();
             return new Documents() {
@@ -502,7 +525,7 @@ class ModuleHost {
     /** Modules bring their own libraries; only the module API, the JDK and logging come from the controller. */
     private static final class ModuleClassLoader extends URLClassLoader {
         private static final List<String> SHARED = List.of("java.", "javax.", "jdk.", "sun.", "com.sun.", "org.slf4j.", "tools.jackson.", "com.fasterxml.jackson.annotation.",
-            "cloud.aether.module.", "cloud.aether.api.model.", "cloud.aether.common.");
+            "cloud.aether.module.", "cloud.aether.api.", "cloud.aether.common.");
 
         static {
             registerAsParallelCapable();

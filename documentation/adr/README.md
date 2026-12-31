@@ -23,4 +23,5 @@ others and take the next number.
 | [16](0016-persistence-can-be-switched.md) | Persistence can be switched while servers exist |
 | [17](0017-backups-on-the-node.md) | Nodes back up persistent servers themselves, as plain archives |
 | [18](0018-what-players-see-is-in-the-group.md) | What players see of a proxy is part of its group and changes without a restart |
-| [19](0019-dashboard-through-a-tunnel.md) | A command sets up `cloudflared` as a service of its own for the dashboard |
+| [19](0019-plugins-control-the-cloud-through-the-controller.md) | Plugins control the cloud through the controller, with the permissions of their group |
+| [21](0021-dashboard-through-a-tunnel.md) | A command sets up `cloudflared` as a service of its own for the dashboard |

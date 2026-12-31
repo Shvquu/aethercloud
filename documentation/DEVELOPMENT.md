@@ -129,6 +129,8 @@ try (var aether = AetherClient.builder().url("https://cloud.example.com").token(
     }
     aether.events().on(EventTypes.SERVER_CRASHED, InstanceView.class, server -> notify(server.name() + ": " + server.lastError()));
     aether.groups().scale("BedWars", 10).join();
+    aether.groups().edit("BedWars", group -> group.playersPerServer(16).variable("mode", "duels")).join();
+    aether.players().broadcast(PlayerMessage.chat("<green>BedWars is open")).join();
 }
 ```
 
@@ -172,6 +174,7 @@ public final class WebhookModule implements AetherModule {
 | --- | --- |
 | `config` | The configuration, as JSON or as a record |
 | `cloud` | Reads roots, groups and instances, and changes them |
+| `playerAPI`, `serverAPI`, `groupAPI` | Everything about players, servers and groups, see [BRIDGE.md](BRIDGE.md#playerapi-serverapi-and-groupapi). A module has all permissions |
 | `documents` | Storage for JSON documents in the database |
 | `encrypt`, `decrypt` | For secrets inside documents |
 | `route` | Endpoint below `/api/v1/modules/<id>/api` |
@@ -186,7 +189,7 @@ closes the rest.
 Compile against `aether-module-api` from [AETHER's repository](LIBRARIES.md). Copy the jar to `/opt/aether/modules`, restart the controller, and enable the module in the dashboard or with `aether module enable webhook`. A module
 runs inside the controller with all its rights, so install only what you trust.
 [`examples/module-example`](../examples/module-example/src) is a complete module with tests; `TestModuleContext`, from the test fixtures of
-`module-api`, stands in for the controller there.
+`module-api`, stands in for the controller there; its fields `players`, `servers` and `groups` take your stand-ins for the three APIs.
 
 ## Releases
 

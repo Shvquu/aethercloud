@@ -158,7 +158,8 @@ public final class NodeServer implements NodeGateway, AutoCloseable {
             .onRequest(Handshake.Enroll.class, this::enroll)
             .onRequest(Handshake.Authenticate.class, this::authenticate)
             .onRequest(Handshake.NodeSnapshot.class, this::snapshot)
-            .onRequest(NodeMessages.TemplateFetch.class, (s, m) -> events.onTemplateFetch(require(s), m));
+            .onRequest(NodeMessages.TemplateFetch.class, (s, m) -> events.onTemplateFetch(require(s), m))
+            .onRequest(NodeMessages.CloudCall.class, (s, m) -> events.onCloudCall(require(s), m));
         event(dispatcher, NodeMessages.Heartbeat.class, (r, m) -> events.onHeartbeat(r, m));
         event(dispatcher, NodeMessages.InstanceStateChanged.class, (r, m) -> events.onInstanceState(r, m));
         event(dispatcher, NodeMessages.InstanceOutput.class, (r, m) -> events.onOutput(r, m));

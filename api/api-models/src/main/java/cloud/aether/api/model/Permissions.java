@@ -38,11 +38,22 @@ public final class Permissions {
         INSTANCES_READ, INSTANCES_WRITE, INSTANCES_CONSOLE, INSTANCES_FILES, INSTANCES_BACKUPS, TEMPLATES_READ, TEMPLATES_WRITE,
         PLAYERS_READ, PLAYERS_WRITE, MONITORING_READ, MODULES_READ, MODULES_WRITE, USERS_READ, USERS_WRITE, TOKENS_WRITE, AUDIT_READ);
 
+    /** What the plugins of a group can be allowed to do, see {@link GroupSpec#pluginPermissions()}. */
+    public static final List<String> PLUGIN = List.of(PLAYERS_READ, PLAYERS_WRITE, INSTANCES_READ, INSTANCES_WRITE, INSTANCES_CONSOLE, INSTANCES_BACKUPS,
+        GROUPS_READ, GROUPS_WRITE);
+    /** What they may do unless the group says otherwise. Definitions of groups are not included, because their variables can contain passwords. */
+    public static final List<String> PLUGIN_DEFAULT = List.of(PLAYERS_READ, INSTANCES_READ);
+
     private Permissions() {
     }
 
     public static boolean isValid(String permission) {
         return permission != null && permission.matches("\\*|[a-z0-9-]+(\\.[a-z0-9-]+)*(\\.\\*)?");
+    }
+
+    /** Whether a group can give {@code permission} to its plugins: one of {@link #PLUGIN}, or a wildcard that covers at least one of them. */
+    public static boolean isForPlugins(String permission) {
+        return isValid(permission) && PLUGIN.stream().anyMatch(p -> grants(List.of(permission), p));
     }
 
     /** Whether {@code granted} covers {@code required}, which may itself be a wildcard. */

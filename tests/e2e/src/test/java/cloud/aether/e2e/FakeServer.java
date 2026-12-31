@@ -1,7 +1,10 @@
 package cloud.aether.e2e;
 
+import cloud.aether.api.model.GroupSpec;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.link.LinkClient;
 import cloud.aether.link.PlayerChannel;
+import cloud.aether.protocol.CloudCalls;
 import cloud.aether.protocol.message.LinkMessages;
 import cloud.aether.protocol.message.NodeMessages;
 
@@ -85,6 +88,17 @@ public final class FakeServer {
             }
 
             @Override
+            public CompletableFuture<Void> sendToGroup(UUID player, String group, String server) {
+                System.out.println("send " + players.get(player).name() + " to group " + group + " such as " + server);
+                return CompletableFuture.completedFuture(null);
+            }
+
+            @Override
+            public void show(List<UUID> receivers, PlayerMessage message) {
+                receivers.forEach(player -> System.out.println("show " + players.get(player).name() + " " + message.chat()));
+            }
+
+            @Override
             public CompletableFuture<Void> send(UUID player, String server) {
                 System.out.println("send " + players.get(player).name() + " to " + server);
                 return CompletableFuture.completedFuture(null);
@@ -110,6 +124,10 @@ public final class FakeServer {
             }
             Thread.sleep(600_000);
         }
+    }
+
+    private static void answer(CompletableFuture<?> call) {
+        call.whenComplete((result, error) -> System.out.println("answer " + (error == null ? result : cloud.aether.common.AetherException.describe(error))));
     }
 
     private static void request(Minecraft.Server minecraft, String player, PlayerChannel request) {
@@ -159,6 +177,12 @@ public final class FakeServer {
                 }
             }
             case "backends" -> link.backends().backends().forEach(b -> System.out.println("backend " + b.name() + " " + b.host() + ":" + b.port()));
+            // PlayerAPI, ServerAPI and GroupAPI as plugins use them.
+            case "groups" -> answer(new CloudCalls(link::call).groups().list().thenApply(all -> all.stream().map(GroupSpec::name).toList()));
+            case "minimum" -> answer(new CloudCalls(link::call).groups().edit(words[1], group -> group.instances(Integer.parseInt(words[2]), 6))
+                .thenApply(group -> group.name() + " " + group.minServers()));
+            case "tell" -> answer(new CloudCalls(link::call).players().broadcast(PlayerMessage.chat(words[1])));
+            case "transfer" -> answer(new CloudCalls(link::call).players().sendToGroup(words[1], words[2]).thenApply(done -> "transferred"));
             case "publish" -> link.publish(words[1], words[2], null, cloud.aether.common.util.Json.tree(words[3]));
             default -> System.out.println("unknown command " + line);
         }

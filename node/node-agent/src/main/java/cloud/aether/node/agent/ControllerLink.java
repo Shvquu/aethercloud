@@ -91,6 +91,12 @@ final class ControllerLink implements AutoCloseable {
             : connection.request(message, type);
     }
 
+    <T> CompletableFuture<T> request(Object message, Class<T> type, Duration timeout) {
+        var connection = current;
+        return connection == null ? CompletableFuture.failedFuture(new AetherException(ErrorCode.NODE_UNAVAILABLE, "No controller is connected"))
+            : connection.request(message, type, timeout);
+    }
+
     boolean isConnected() {
         return current != null;
     }

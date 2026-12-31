@@ -31,7 +31,7 @@ under *Next development tasks*.
 | Templates | Versions, inheritance, placeholders, rolling update with automatic return, central, local or from HTTPS |
 | Access | Roles, permissions, tokens with scopes, expiry and fixed addresses, limits, audit log |
 | Clients | Dashboard, CLI with JSON output and completion, SDK, WebSocket events, Prometheus |
-| Extension | Controller modules, routing strategies, plugin APIs; libraries in a public Maven repository |
+| Extension | Controller modules, routing strategies, plugin APIs with PlayerAPI, ServerAPI and GroupAPI for the whole network and permissions for each group; libraries in a public Maven repository |
 | Operation | Installers for Debian and Ubuntu, also with one command, update command with automatic return, Cloudflare Tunnel for the dashboard, backup and restore, images, standby controllers |
 
 ## Missing features
@@ -57,6 +57,7 @@ None at the moment.
 | Installing, upgrading, backup and restore on Ubuntu 22.04 and 24.04, Debian 12 and 13; container images | pass |
 | Release 1.0.0: built from the tag, installed on a fresh Ubuntu 24.04, archives and images published | pass |
 | Libraries used from a Gradle and a Maven project | pass |
+| Dashboard through a real Cloudflare Tunnel with a random address, on Ubuntu 24.04 and Debian 13. Not tested: a tunnel with a Cloudflare account | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |
 | Load: 50 roots, 1,500 servers, 15,000 players, simulated | [results](documentation/CONTROLLER.md#size) |
 | **Not tested yet** | Backups of real Paper servers; real Purpur servers; players who move between real Paper servers; the real Cloudflare API, only an imitation of it |

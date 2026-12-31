@@ -1,5 +1,8 @@
 package cloud.aether.module;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
 import cloud.aether.api.model.AlertView;
 import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.CloudEvent;
@@ -23,6 +26,21 @@ public interface ModuleContext {
     <T> T config(Class<T> type);
 
     Cloud cloud();
+
+    /** Players of the network. A module has every permission. */
+    default PlayerAPI playerAPI() {
+        throw new UnsupportedOperationException("This implementation has no PlayerAPI");
+    }
+
+    /** Servers and proxies of the network. */
+    default ServerAPI serverAPI() {
+        throw new UnsupportedOperationException("This implementation has no ServerAPI");
+    }
+
+    /** Server groups and proxy groups with every setting. */
+    default GroupAPI groupAPI() {
+        throw new UnsupportedOperationException("This implementation has no GroupAPI");
+    }
 
     /** Persistent storage of the module. */
     Documents documents(String collection);

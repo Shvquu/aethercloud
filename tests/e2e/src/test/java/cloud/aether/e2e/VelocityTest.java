@@ -3,6 +3,8 @@ package cloud.aether.e2e;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.PlayerMessage;
+import cloud.aether.api.model.TemplateRequest;
 import cloud.aether.api.model.UpdateInstanceRequest;
 import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.Instance;
@@ -82,6 +84,11 @@ class VelocityTest {
         }
         cluster.addNode("eu-1");
         cluster.addNode("eu-2");
+        for (var node : List.of("eu-1", "eu-2")) {
+            var plugins = Files.createDirectories(cluster.nodeDirectory(node).resolve("templates/permissions/plugins"));
+            Files.copy(Path.of(System.getProperty("aether.permissionsPlugin")), plugins.resolve("permissions.jar"));
+        }
+        cluster.core.templates().create(Json.read("{\"name\":\"permissions\",\"storage\":\"NODE_LOCAL\"}", TemplateRequest.class));
         cluster.group(InstanceKind.SERVER, """
             {"name":"Lobby","minecraftVersion":"26.3","minServers":2,"maxServers":3,"memory":{"min":128,"max":128},
              "routing":{"initial":true}}""");
@@ -90,7 +97,7 @@ class VelocityTest {
              "routing":{"fallbackGroups":["Lobby"]}}""");
         cluster.group(InstanceKind.PROXY, """
             {"name":"Proxy","type":"VELOCITY","minecraftVersion":"%s","minServers":2,"maxServers":2,"memory":{"min":256,"max":256},
-             "properties":{"online-mode":"false","advanced.compression-threshold":"-1","advanced.login-ratelimit":"0"},
+             "templates":["permissions"],"properties":{"online-mode":"false","advanced.compression-threshold":"-1","advanced.login-ratelimit":"0"},
              "variables":{"forced-host.game.example.net":"Game"},
              "messages":{"moved":"Welcome to <server> after <from>"},
              "proxy":{"motd":[{"firstLine":"<green>Our network","secondLine":"<online> players","hover":["Ask us anything"]}],
@@ -133,11 +140,28 @@ class VelocityTest {
         cluster.core.players().send(cluster.core.players().require("Alex"), "Game-1").join();
         onGroup(alex, "Game");
 
+        // The same to a group, whose server the proxy chooses, and a message.
+        cluster.core.players().sendToGroup(cluster.core.players().require("Alex"), "Lobby").join();
+        onGroup(alex, "Lobby");
+        tracked("Alex", first.name(), alex);
+        cluster.core.players().sendToGroup(cluster.core.players().require("Alex"), "Game").join();
+        onGroup(alex, "Game");
+        assertThat(cluster.core.players().show(cluster.core.players().online(), new PlayerMessage("<green>News for <b>all", "Above the hotbar",
+            new PlayerMessage.Title("Title", null, null, null, null))).join()).isEqualTo(3);
+        for (var client : List.of(alex, bea, cid)) {
+            cluster.await(() -> client.chat().stream().anyMatch(m -> m.contains("News for") && !m.contains("<green>")));
+        }
+
         // Its server stops: the player is brought back to a lobby.
         cluster.core.instances().stop(named("Game-1"), false);
         onGroup(alex, "Lobby");
         onGroup(cid, "Lobby");
         cluster.await(() -> alex.chat().stream().anyMatch(m -> m.contains("Welcome to Lobby-") && m.contains(" after Game-1")));
+        // Bea has the permission to know about it, and Alex does not. The group needs a server, so another one starts.
+        cluster.await(() -> bea.chat().stream().anyMatch(m -> m.contains("Server Game-1 stopped")));
+        cluster.await(() -> bea.chat().stream().anyMatch(m -> m.matches("(?s).*Server Game-\\d+ started.*")));
+        assertThat(alex.chat()).noneMatch(m -> m.contains("Server Game-"));
+        assertThat(bea.chat()).as("what was running before is no news").noneMatch(m -> m.contains("Server Lobby-"));
 
         // A crash moves the player to the other lobby.
         var crashed = alex.server();

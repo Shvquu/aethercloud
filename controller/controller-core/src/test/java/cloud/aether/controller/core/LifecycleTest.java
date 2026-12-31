@@ -2,6 +2,7 @@ package cloud.aether.controller.core;
 
 import cloud.aether.api.model.CreateInstanceRequest;
 import cloud.aether.api.model.ClientOrigin;
+import cloud.aether.api.model.GroupBuilder;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.HardwareInfo;
 import cloud.aether.api.model.InstanceKind;
@@ -9,6 +10,7 @@ import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.InstanceStats;
 import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.NodeStatus;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.api.model.ResourceUsage;
 import cloud.aether.api.model.Rollout;
 import cloud.aether.api.model.RootRequest;
@@ -22,6 +24,7 @@ import cloud.aether.controller.database.Instance;
 import cloud.aether.controller.database.Root;
 import cloud.aether.controller.database.TestDatabase;
 import cloud.aether.controller.security.SecurityConfig;
+import cloud.aether.protocol.CloudCalls;
 import cloud.aether.protocol.message.Backends;
 import cloud.aether.protocol.message.Handshake;
 import cloud.aether.protocol.message.NodeMessages;
@@ -783,5 +786,137 @@ class LifecycleTest {
         var id = only("Lobby").id();
         assertThat(core.monitoring().history("instance", id, Duration.ofHours(1)).points()).isNotEmpty();
         assertThat(core.monitoring().history(MonitoringService.NETWORK, MonitoringService.NETWORK, Duration.ofHours(1)).points()).isNotEmpty();
+    }
+
+    // ---- PlayerAPI, ServerAPI and GroupAPI -----------------------------------------------------------------------
+
+    /** The APIs as a plugin on {@code source} has them. */
+    private CloudCalls plugin(Instance source) {
+        return new CloudCalls((operation, arguments) -> CompletableFuture.supplyAsync(() -> core.api().call(source, operation, arguments)));
+    }
+
+    private static void refused(CompletableFuture<?> call, ErrorCode code, String text) {
+        assertThatThrownBy(call::join).satisfies(e -> {
+            assertThat(AetherException.unwrap(e)).isInstanceOfSatisfying(AetherException.class, a -> assertThat(a.code()).isEqualTo(code));
+            assertThat(AetherException.unwrap(e)).hasMessageContaining(text);
+        });
+    }
+
+    @Test
+    void pluginsHaveThePermissionsOfTheirGroup() {
+        addRoot("eu");
+        addGroup("Lobby", "\"minServers\":1,\"maxServers\":3,\"variables\":{\"password\":\"secret\"}");
+        eventuallyRunning("Lobby", 1);
+        var lobby = plugin(only("Lobby"));
+        assertThat(lobby.servers().list().join()).singleElement().satisfies(s -> assertThat(s.name()).isEqualTo("Lobby-1"));
+        assertThat(lobby.players().list().join()).isEmpty();
+        assertThat(lobby.players().find("Nobody").join()).isEmpty();
+        assertThat(lobby.servers().find("Nothing").join()).isEmpty();
+        refused(lobby.groups().list(), ErrorCode.FORBIDDEN, "groups.read");
+        refused(lobby.servers().stop("Lobby-1"), ErrorCode.FORBIDDEN, "plugin-permissions");
+        refused(lobby.servers().logs("Lobby-1", 10), ErrorCode.FORBIDDEN, "instances.console");
+        refused(lobby.players().broadcast(PlayerMessage.chat("x")), ErrorCode.FORBIDDEN, "players.write");
+        assertThat(only("Lobby").state()).isEqualTo(InstanceState.RUNNING);
+
+        core.groups().update(InstanceKind.SERVER, "Lobby", core.groups().find("Lobby").edit().pluginPermissions("groups.*", "instances.write").build());
+        // It applies at once. Nobody can give more than they have, not even through another group.
+        assertThat(lobby.groups().find("lobby").join().orElseThrow().variables()).containsEntry("password", "secret");
+        refused(lobby.groups().edit("Lobby", g -> g.pluginPermissions("groups.*", "instances.write", "players.write")), ErrorCode.FORBIDDEN, "players.write");
+        refused(lobby.groups().create(GroupBuilder.server("Evil", "26.3").pluginPermissions("*").build()), ErrorCode.FORBIDDEN, "'*'");
+        assertThat(lobby.groups().create(GroupBuilder.server("Fine", "26.3").pluginPermissions("groups.read").build()).join().name()).isEqualTo("Fine");
+        refused(lobby.servers().list(), ErrorCode.FORBIDDEN, "instances.read");
+        assertThatThrownBy(() -> core.api().call(only("Lobby"), "users.create", null)).hasMessageContaining("does not know");
+    }
+
+    @Test
+    void groupsAreEditedFieldByField() {
+        addRoot("eu");
+        addGroup("Admin", "\"minServers\":1,\"pluginPermissions\":[\"*\"]");
+        addGroup("Game", "\"minServers\":0,\"maxServers\":4,\"variables\":{\"mode\":\"solo\"}");
+        eventuallyRunning("Admin", 1);
+        var api = plugin(only("Admin"));
+        var changed = api.groups().edit("Game", group -> {
+            // Somebody else changes the group after this plugin has read it.
+            core.groups().update(InstanceKind.SERVER, "Game", core.groups().find("Game").edit().priority(9).variable("other", "x").build());
+            group.instances(2, 6).variable("mode", null).message("kicked", "<red>Out").description("Games");
+        }).join();
+        assertThat(changed).isEqualTo(core.groups().find("Game"));
+        assertThat(changed.maxServers()).isEqualTo(6);
+        assertThat(changed.priority()).isEqualTo(9);
+        assertThat(changed.variables()).containsExactly(Map.entry("other", "x"));
+        assertThat(changed.messages()).containsEntry("kicked", "<red>Out");
+        eventuallyRunning("Game", 2);
+        refused(api.groups().edit("Game", g -> g.instances(5, 2)), ErrorCode.INVALID_REQUEST, "min-servers");
+        refused(api.groups().edit("Nothing", g -> g.priority(1)), ErrorCode.NOT_FOUND, "Nothing");
+        assertThat(api.groups().setMaintenance("Game", true).join().maintenance()).isTrue();
+        assertThat(api.groups().setServerCount("Game", 3).join().scaling().manualCount()).isEqualTo(3);
+        assertThat(api.groups().setServerCount("Game", null).join().scaling().manualCount()).isNull();
+        assertThat(api.groups().setVariable("Game", "mode", "duels").join().variables()).containsEntry("mode", "duels");
+        refused(api.groups().delete("Game", false), ErrorCode.CONFLICT, "still has");
+        var entries = core.audit().find(null, null, null, 50).items();
+        assertThat(entries).anySatisfy(e -> {
+            assertThat(e.action()).isEqualTo("groups.patch");
+            assertThat(e.actor()).isEqualTo("Admin-1");
+            assertThat(e.target()).isEqualTo("Game");
+            assertThat(e.details().toString()).contains("variables").doesNotContain("duels");
+        });
+    }
+
+    @Test
+    void pluginsControlServersAndPlayers() {
+        var root = addRoot("eu");
+        addGroup("Admin", "\"minServers\":1,\"pluginPermissions\":[\"*\"]");
+        addGroup("Game", "\"minServers\":0,\"maxServers\":4");
+        core.groups().create(InstanceKind.PROXY, Json.read("{\"name\":\"Proxy\",\"type\":\"VELOCITY\",\"minServers\":1}", GroupSpec.class));
+        eventuallyRunning("Admin", 1);
+        eventuallyRunning("Proxy", 1);
+        var api = plugin(only("Admin"));
+        assertThat(api.servers().create("Game").join().group()).isEqualTo("Game");
+        eventuallyRunning("Game", 1);
+        assertThat(api.servers().setMaintenance("Game-1", true).join().maintenance()).isTrue();
+        assertThat(api.servers().inGroup("game").join()).hasSize(1);
+        assertThat(api.servers().list().join()).hasSize(3);
+        assertThat(api.servers().backups("Game-1").join()).isEmpty();
+        api.servers().command("Game-1", "say hi").join();
+        assertThat(nodes.received).contains(new NodeMessages.ConsoleCommand(only("Game").id(), "say hi"));
+
+        var proxy = only("Proxy");
+        var alex = UUID.randomUUID();
+        var bo = UUID.randomUUID();
+        core.nodeEvents().onPlayer(root, new NodeMessages.PlayerEvent(proxy.id(), NodeMessages.PlayerEvent.Action.JOIN, alex, "Alex", "Admin-1", clock.now));
+        // Bo has joined the server without a proxy.
+        core.nodeEvents().onPlayer(root, new NodeMessages.PlayerEvent(only("Game").id(), NodeMessages.PlayerEvent.Action.JOIN, bo, "Bo", null, clock.now));
+        assertThat(api.players().list().join()).extracting(p -> p.name()).containsExactly("Alex", "Bo");
+        assertThat(api.players().onServer("Game-1").join()).extracting(p -> p.name()).containsExactly("Bo");
+        assertThat(api.players().inGroup("Proxy").join()).extracting(p -> p.name()).containsExactly("Alex");
+        assertThat(api.players().find(alex).join()).isPresent();
+        assertThat(api.players().history("alex", 10).join()).hasSize(1);
+        var message = PlayerMessage.title("Hello", null);
+        assertThat(api.players().broadcast(message).join()).isEqualTo(2);
+        assertThat(nodes.received).contains(new NodeMessages.ShowMessage(proxy.id(), List.of(alex), message),
+            new NodeMessages.ShowMessage(only("Game").id(), List.of(bo), message));
+        assertThat(api.players().broadcastToGroup("Game", message).join()).isEqualTo(1);
+        assertThat(api.players().broadcastToServer("Admin-1", message).join()).isEqualTo(1);
+        refused(api.players().message("Alex", new PlayerMessage(null, null, null)), ErrorCode.INVALID_REQUEST, "chat");
+        refused(api.players().message("Nobody", message), ErrorCode.NOT_FOUND, "Nobody");
+        api.players().sendToGroup("Alex", "game").join();
+        assertThat(nodes.received).contains(new NodeMessages.SendPlayer(proxy.id(), alex, "Game-1", "Game"));
+        refused(api.players().send("Bo", "Admin-1"), ErrorCode.CONFLICT, "not connected through");
+        api.players().kick("Bo", "Bye").join();
+        assertThat(nodes.received).contains(new NodeMessages.KickPlayer(only("Game").id(), bo, "Bye"));
+        assertThat(api.servers().delete("Game-1").join().name()).isEqualTo("Game-1");
+        eventually(() -> members("Game").isEmpty());
+        refused(api.players().sendToGroup("Alex", "Game"), ErrorCode.CONFLICT, "No server of group");
+    }
+
+    @Test
+    void aNodeSpeaksOnlyForItsOwnServers() {
+        addRoot("eu");
+        var other = addRoot("us");
+        addGroup("Admin", "\"minServers\":1,\"pluginPermissions\":[\"*\"],\"placement\":{\"roots\":[\"eu\"]}");
+        eventuallyRunning("Admin", 1);
+        var call = new NodeMessages.CloudCall(only("Admin").id(), CloudCalls.GROUPS_LIST, null);
+        assertThat(core.nodeEvents().onCloudCall(core.view().requireRoot("eu"), call).value()).hasSize(1);
+        assertThatThrownBy(() -> core.nodeEvents().onCloudCall(other, call)).hasMessageContaining("Instance");
     }
 }

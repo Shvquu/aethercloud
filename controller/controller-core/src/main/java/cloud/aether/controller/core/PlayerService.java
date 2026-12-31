@@ -4,6 +4,7 @@ import cloud.aether.api.model.EventTypes;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.Permissions;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.api.model.PlayerSession;
 import cloud.aether.api.model.PlayerView;
 import cloud.aether.common.AetherException;
@@ -12,14 +13,19 @@ import cloud.aether.controller.database.InstanceRepository;
 import cloud.aether.controller.database.PlayerRepository;
 import cloud.aether.controller.database.Root;
 import cloud.aether.protocol.message.NodeMessages;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
@@ -28,6 +34,8 @@ import java.util.stream.Collectors;
  * AETHER proxy. Visits are stored, and the online list is rebuilt from them and the proxies' snapshots after a restart.
  */
 public final class PlayerService {
+    private static final Logger LOG = LoggerFactory.getLogger(PlayerService.class);
+
     private final PlayerRepository repository;
     private final InstanceRepository instances;
     private final InstanceService service;
@@ -64,9 +72,13 @@ public final class PlayerService {
         return online().stream().filter(p -> instance.id().equals(instance.kind() == InstanceKind.PROXY ? p.proxyId() : p.serverId())).toList();
     }
 
-    public PlayerView require(String uuidOrName) {
+    public Optional<PlayerView> find(String uuidOrName) {
         return online.values().stream().filter(p -> p.uuid().toString().equalsIgnoreCase(uuidOrName) || p.name().equalsIgnoreCase(uuidOrName))
-            .findFirst().orElseThrow(() -> AetherException.notFound("Online player", uuidOrName));
+            .findFirst();
+    }
+
+    public PlayerView require(String uuidOrName) {
+        return find(uuidOrName).orElseThrow(() -> AetherException.notFound("Online player", uuidOrName));
     }
 
     public List<PlayerSession> history(String uuidOrName, int limit) {
@@ -82,13 +94,70 @@ public final class PlayerService {
     public CompletableFuture<Void> send(PlayerView player, String serverName) {
         var target = instances.find(serverName).filter(i -> i.kind() == InstanceKind.SERVER && i.state() == InstanceState.RUNNING)
             .orElseThrow(() -> AetherException.conflict("Server '" + serverName + "' is not running"));
-        var proxy = Optional.ofNullable(player.proxyId()).flatMap(instances::find)
+        var proxy = proxyOf(player);
+        return service.send(proxy, new NodeMessages.SendPlayer(proxy.id(), player.uuid(), target.name(), null), Void.class);
+    }
+
+    /** Moves a player to a server of a group. Their proxy chooses it by the strategy of the group; one of version 1.0 uses the emptiest. */
+    public CompletableFuture<Void> sendToGroup(PlayerView player, String group) {
+        var emptiest = instances.findByGroup(group).stream().filter(i -> i.kind() == InstanceKind.SERVER && i.state() == InstanceState.RUNNING)
+            .min(Comparator.comparing(Instance::maintenance).thenComparing(i -> on(i).size()).thenComparing(Instance::name))
+            .orElseThrow(() -> AetherException.conflict("No server of group '" + group + "' is running"));
+        var proxy = proxyOf(player);
+        return service.send(proxy, new NodeMessages.SendPlayer(proxy.id(), player.uuid(), emptiest.name(), emptiest.group()), Void.class);
+    }
+
+    private Instance proxyOf(PlayerView player) {
+        return Optional.ofNullable(player.proxyId()).flatMap(instances::find)
             .orElseThrow(() -> AetherException.conflict(player.name() + " is not connected through an AETHER proxy"));
-        return service.send(proxy, new NodeMessages.SendPlayer(proxy.id(), player.uuid(), target.name()), Void.class);
+    }
+
+    /**
+     * Shows a message to players, wherever they are.
+     *
+     * @return how many of them are on proxies and servers that have shown it. It fails only when none of these could
+     */
+    public CompletableFuture<Integer> show(Collection<PlayerView> receivers, PlayerMessage message) {
+        if (message == null) {
+            throw AetherException.invalid("message is required");
+        }
+        var problems = new ArrayList<String>();
+        message.validate(problems::add);
+        if (!problems.isEmpty()) {
+            throw AetherException.invalid("Invalid message: " + String.join("; ", problems));
+        }
+        var byHolder = receivers.stream().filter(p -> holderId(p) != null)
+            .collect(Collectors.groupingBy(PlayerService::holderId, Collectors.mapping(PlayerView::uuid, Collectors.toList())));
+        var requests = byHolder.entrySet().stream().flatMap(entry -> instances.find(entry.getKey()).stream()
+            .map(holder -> service.send(holder, new NodeMessages.ShowMessage(holder.id(), entry.getValue(), message), Void.class)
+                .handle((ok, error) -> new Shown(entry.getValue().size(), error)))).toList();
+        return CompletableFuture.allOf(requests.toArray(CompletableFuture[]::new)).thenApply(done -> {
+            var results = requests.stream().map(CompletableFuture::join).toList();
+            var failures = results.stream().filter(r -> r.error() != null).toList();
+            if (!failures.isEmpty() && failures.size() == results.size()) {
+                throw new CompletionException(AetherException.unwrap(failures.getFirst().error()));
+            }
+            failures.forEach(f -> LOG.warn("A message did not reach {} players: {}", f.players(), AetherException.describe(f.error())));
+            return results.stream().filter(r -> r.error() == null).mapToInt(Shown::players).sum();
+        });
+    }
+
+    private record Shown(int players, Throwable error) {
+    }
+
+    /** The proxy of a player, or the server they have joined without one. */
+    private static String holderId(PlayerView player) {
+        return player.proxyId() != null ? player.proxyId() : player.serverId();
+    }
+
+    /** Online players on the servers, or the proxies, of a group. */
+    public List<PlayerView> inGroup(String group) {
+        var members = instances.findByGroup(group).stream().map(Instance::id).collect(Collectors.toSet());
+        return online().stream().filter(p -> members.contains(p.serverId()) || members.contains(p.proxyId())).toList();
     }
 
     public CompletableFuture<Void> kick(PlayerView player, String reason) {
-        var holder = Optional.ofNullable(player.proxyId() != null ? player.proxyId() : player.serverId()).flatMap(instances::find)
+        var holder = Optional.ofNullable(holderId(player)).flatMap(instances::find)
             .orElseThrow(() -> AetherException.conflict(player.name() + " is not connected to a known instance"));
         var text = reason == null || reason.isBlank() ? "Disconnected by an administrator" : reason.substring(0, Math.min(reason.length(), 256));
         return service.send(holder, new NodeMessages.KickPlayer(holder.id(), player.uuid(), text), Void.class);
@@ -188,7 +257,7 @@ public final class PlayerService {
         }
         var alive = instances.findAll().stream().filter(i -> i.state().isActive()).collect(Collectors.toMap(Instance::id, i -> i));
         for (var player : online.values()) {
-            var holder = player.proxyId() != null ? player.proxyId() : player.serverId();
+            var holder = holderId(player);
             if (holder == null || !alive.containsKey(holder)) {
                 if (online.remove(player.uuid(), player)) {
                     repository.close(player.uuid(), clock.instant());
