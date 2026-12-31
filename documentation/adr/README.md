@@ -25,3 +25,4 @@ others and take the next number.
 | [18](0018-what-players-see-is-in-the-group.md) | What players see of a proxy is part of its group and changes without a restart |
 | [19](0019-plugins-control-the-cloud-through-the-controller.md) | Plugins control the cloud through the controller, with the permissions of their group |
 | [20](0020-consoles-in-screen.md) | Screen sessions show consoles, but servers do not run in them |
+| [21](0021-dashboard-through-a-tunnel.md) | A command sets up `cloudflared` as a service of its own for the dashboard |

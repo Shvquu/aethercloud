@@ -141,6 +141,7 @@ AETHER is running.
 
   Dashboard      http://127.0.0.1:7400 on this machine. From another one:
                  ssh -L 7400:127.0.0.1:7400 $(hostname -f), then open http://localhost:7400
+                 Or through Cloudflare, without an open port: sudo aether tunnel start
   Account        admin
   Password       sudo cat /var/lib/aether-controller/initial-admin-password
   Root servers   connect to $advertise. Open this port in your firewall.

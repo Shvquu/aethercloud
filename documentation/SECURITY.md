@@ -16,7 +16,7 @@ How AETHER protects a network, what it leaves to you, and how to report a weakne
 ## Checklist
 
 1. Change the first password and delete the file `initial-admin-password`.
-2. Serve the dashboard [through HTTPS only](INSTALLATION.md#https).
+2. Serve the dashboard [through HTTPS only](INSTALLATION.md#https), or through a [Cloudflare Tunnel](INSTALLATION.md#cloudflare-tunnel). With a tunnel, Cloudflare can read what goes through it, including passwords.
 3. Set the [firewall](#firewall) on every machine.
 4. Give each person an account of their own, with the smallest role that is enough, and each program its own token with few permissions,
    an expiry date and, if possible, fixed addresses.
@@ -29,7 +29,7 @@ How AETHER protects a network, what it leaves to you, and how to report a weakne
 | Port | Allow |
 | --- | --- |
 | 7420 on the controller | The addresses of your root servers |
-| 443 on the controller | People who use the dashboard |
+| 443 on the controller | People who use the dashboard. Nobody if they use a [Cloudflare Tunnel](INSTALLATION.md#cloudflare-tunnel) |
 | 7400 on the controller | Nobody from outside; it listens on 127.0.0.1 |
 | 5432, 6379 | Only the controllers |
 | Ports of proxies | Everyone |
@@ -118,6 +118,7 @@ The controller checks each call. Because servers on a root are not separated, co
 | Key of the controller | `node-tls.p12` in the same place, optionally with a password (`nodes.keystore-password`) |
 | Key of a node | `identity.json` in its data directory |
 | Database password | `/etc/aether/database-password` |
+| Key of a Cloudflare Tunnel | `/var/lib/aether-tunnel` |
 
 All these files can be read only by the user of the service. The API never returns a secret; it says only that one is set. Logs and the
 audit log contain none.

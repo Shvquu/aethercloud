@@ -28,6 +28,8 @@ activate_release controller "$bundle"
 (cd "$AETHER_HOME/modules" && rm -f -- $old_modules)
 cp "$AETHER_HOME"/controller/modules/*.jar "$AETHER_HOME/modules/"
 install -m 0644 "$bundle/systemd/aether-controller.service" /etc/systemd/system/aether-controller.service
+# It takes effect at the next start of the tunnel, because a random address would change with it.
+[ ! -e /etc/systemd/system/aether-tunnel.service ] || install -m 0644 "$bundle/systemd/aether-tunnel.service" /etc/systemd/system/aether-tunnel.service
 systemctl daemon-reload
 systemctl restart aether-controller
 

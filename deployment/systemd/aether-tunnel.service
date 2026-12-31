@@ -1,0 +1,44 @@
+[Unit]
+Description=Cloudflare Tunnel to the AETHER dashboard
+Documentation=https://github.com/Shvquu/aethercloud/blob/main/documentation/INSTALLATION.md#cloudflare-tunnel
+Wants=network-online.target
+After=network-online.target aether-controller.service
+StartLimitIntervalSec=0
+
+[Service]
+User=aether-tunnel
+Group=aether-tunnel
+EnvironmentFile=/etc/aether/tunnel.env
+# Without braces, so that systemd makes several arguments of the variable, or none.
+ExecStart=/usr/bin/env cloudflared --config /var/lib/aether-tunnel/config.yml tunnel $AETHER_TUNNEL_ARGUMENTS
+SyslogIdentifier=cloudflared
+Restart=always
+RestartSec=10
+TimeoutStopSec=40
+
+StateDirectory=aether-tunnel
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+# cloudflared asks for the addresses of the network cards.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
