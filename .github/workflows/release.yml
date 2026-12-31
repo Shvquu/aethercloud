@@ -17,13 +17,15 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup
       - name: Take the version from the tag
         run: |
           version=${GITHUB_REF_NAME#v}
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Is this version still free?
+        run: scripts/check-release.sh "$VERSION"
+      - uses: ./.github/actions/setup
       - run: ./gradlew build dist "-Pversion=$VERSION"
       - name: Install the release on a new machine
         run: tests/install/run.sh ubuntu:24.04
