@@ -159,7 +159,7 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `placement.root-groups` | `[]` | Roots in one of these root groups |
 | `placement.regions` | `[]` | Roots in one of these regions |
 | `placement.tags` | `[]` | Roots with all of these tags |
-| `placement.spread` | `true` | Prefer roots with fewer servers of this group |
+| `placement.spread` | `true` | Prefer roots with fewer servers of this group. Proxies always go to the root with the fewest proxies of their group that has room, before its load and priority count |
 | `recovery.on-root-failure` | `REPROVISION` | Replace servers of a failed root on others, or `WAIT` for it. `WAIT` is the default of persistent groups |
 | `recovery.root-failure-delay-seconds` | `30` | Time before that, after the root counts as failed |
 | `recovery.restart-on-crash` | `true` | |
