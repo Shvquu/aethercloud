@@ -1,8 +1,10 @@
 package cloud.aether.e2e;
 
+import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.UpdateInstanceRequest;
+import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.Instance;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Timeout;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -88,7 +91,10 @@ class VelocityTest {
         cluster.group(InstanceKind.PROXY, """
             {"name":"Proxy","type":"VELOCITY","minecraftVersion":"%s","minServers":2,"maxServers":2,"memory":{"min":256,"max":256},
              "properties":{"online-mode":"false","advanced.compression-threshold":"-1","advanced.login-ratelimit":"0"},
-             "variables":{"forced-host.game.example.net":"Game"}}""".formatted(velocity.getKey()));
+             "variables":{"forced-host.game.example.net":"Game"},
+             "messages":{"moved":"Welcome to <server> after <from>"},
+             "proxy":{"motd":[{"firstLine":"<green>Our network","secondLine":"<online> players","hover":["Ask us anything"]}],
+              "tablist":{"intervalSeconds":1,"pages":[{"header":"Hello <player>","footer":"You are on <server> of <group>"}]}}}""".formatted(velocity.getKey()));
         cluster.awaitRunning("Lobby", 2);
         cluster.awaitRunning("Game", 1);
         var proxies = cluster.awaitRunning("Proxy", 2);
@@ -115,6 +121,9 @@ class VelocityTest {
             }
         });
 
+        assertThat(Minecraft.status(first.port())).contains("Our network", "3 players", "Ask us anything");
+        cluster.await(() -> alex.tablist().contains("Hello Alex") && alex.tablist().toLowerCase(java.util.Locale.ROOT).contains("you are on " + alex.server() + " of lobby"));
+
         // A server sends a player to a group, the player returns with a command, the controller moves the player.
         cluster.core.instances().command(named(alex.server()), "move Alex GROUP Game").join();
         onGroup(alex, "Game");
@@ -128,7 +137,7 @@ class VelocityTest {
         cluster.core.instances().stop(named("Game-1"), false);
         onGroup(alex, "Lobby");
         onGroup(cid, "Lobby");
-        cluster.await(() -> alex.chat().stream().anyMatch(m -> m.contains("You were moved to")));
+        cluster.await(() -> alex.chat().stream().anyMatch(m -> m.contains("Welcome to Lobby-") && m.contains(" after Game-1")));
 
         // A crash moves the player to the other lobby.
         var crashed = alex.server();
@@ -146,6 +155,21 @@ class VelocityTest {
         cluster.await(() -> alex.chat().stream().anyMatch(m -> m.contains(game.name() + " is in maintenance")));
         assertThat(alex.server()).startsWith("lobby");
 
+        // Maintenance of the whole group sends its players away, with the text of the group. A running proxy uses new settings at once.
+        cluster.core.instances().update(named(game.id()), new UpdateInstanceRequest(null, null, null, false));
+        cluster.await(() -> !cluster.core.view().view(named(game.id())).maintenance());
+        cluster.await(() -> {
+            // The proxies hear of it a moment later.
+            cluster.core.players().send(cluster.core.players().require("Cid"), game.name()).exceptionally(e -> null).join();
+            return cid.server() != null && cid.server().startsWith("game");
+        });
+        var changed = (ObjectNode) Json.tree(cluster.core.groups().get(InstanceKind.SERVER, "Game"));
+        changed.putObject("messages").put("maintenance", "We are building on <server>");
+        cluster.core.groups().update(InstanceKind.SERVER, "Game", Json.mapper().treeToValue(changed, GroupSpec.class));
+        cluster.core.groups().setMaintenance(InstanceKind.SERVER, "Game", true);
+        onGroup(cid, "Lobby");
+        cluster.await(() -> cid.chat().stream().anyMatch(m -> m.contains("We are building on " + game.name())));
+
         // A kick on a lobby removes the player from the network, with the reason.
         cluster.core.instances().command(named(alex.server()), "remove Alex").join();
         assertThat(alex.reason()).contains("You broke a rule");
@@ -157,7 +181,10 @@ class VelocityTest {
         onGroup(bea, "Lobby");
         tracked("Bea", proxies.get(1).name(), bea);
 
-        // Maintenance of the proxies.
+        cluster.core.players().kick(cluster.core.players().require("Cid"), "Good night").join();
+        assertThat(cid.reason()).contains("Good night");
+
+        // Maintenance of the proxies: those who are there have to leave, others cannot join.
         cluster.core.groups().setMaintenance(InstanceKind.PROXY, "Proxy", true);
         cluster.await(() -> {
             try {
@@ -167,8 +194,7 @@ class VelocityTest {
             }
         });
         assertThat(new Minecraft.Client("Dan", "play.example.net", proxies.get(1).port()).reason()).contains("in maintenance");
-        cluster.core.players().kick(cluster.core.players().require("Bea"), "Good night").join();
-        assertThat(bea.reason()).contains("Good night");
+        assertThat(bea.reason()).contains("in maintenance");
         assertThat(named(proxies.get(1).id()).state()).isEqualTo(InstanceState.RUNNING);
     }
 }

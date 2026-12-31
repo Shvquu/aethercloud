@@ -108,6 +108,31 @@ test("runs a group from its creation to its end", async ({ page }) => {
   await expect(row(page, "Arena")).toBeHidden();
 });
 
+test("sets what players see of a proxy group", async ({ page }) => {
+  await page.goto("/groups/edit/?name=Proxy&kind=PROXY");
+  await page.getByRole("button", { name: "Add text", exact: true }).click();
+  await page.getByLabel("First line").fill("<green>Our network");
+  await page.getByLabel("Lines under the mouse").fill("One\nTwo");
+  await page.getByRole("button", { name: "Add page" }).click();
+  await page.getByRole("button", { name: "Add page" }).click();
+  await page.getByLabel("Header (1)").fill("Hello <player>");
+  await page.getByRole("button", { name: "Remove page 2" }).click();
+  await page.getByLabel("Network in maintenance").fill("Back at eight");
+  await page.getByRole("switch", { name: "Players have to leave when it begins" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Proxy was saved")).toBeVisible();
+  expect(await (await page.request.get("/api/v1/proxy-groups/Proxy")).json()).toMatchObject({
+    kickAtMaintenance: false,
+    messages: { maintenance: "Back at eight" },
+    proxy: { motd: [{ firstLine: "<green>Our network", hover: ["One", "Two"] }], maintenanceMotd: [], tablist: { intervalSeconds: 5, pages: [{ header: "Hello <player>", footer: "" }] } },
+  });
+  await page.reload();
+  await page.getByLabel("Network in maintenance").fill("");
+  await page.getByLabel("In place of the player count").fill("§cold");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(/old color code/).first()).toBeVisible();
+});
+
 test("shows why the controller refuses a change", async ({ page }) => {
   await page.goto("/groups/edit/?kind=SERVER");
   await page.getByLabel("Name", { exact: true }).fill("Old");

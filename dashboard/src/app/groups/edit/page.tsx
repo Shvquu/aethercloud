@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useAction, useConfirm } from "@/components/actions";
 import { Loaded, Page } from "@/components/page";
+import { Messages, ProxyLookEditor } from "@/components/proxy-look";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/card";
 import { Field, Input, ListInput, NumberInput, PairsInput, Select, Switch, Textarea } from "@/components/ui/form";
@@ -165,6 +166,13 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
           <datalist id="server-strategies">{Object.entries(SERVER_STRATEGIES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</datalist>
           <datalist id="proxy-strategies">{["least-connections", "lowest-players", "priority", "health", "geographic", "round-robin"].map((s) => <option key={s} value={s} />)}</datalist>
         </Section>
+
+        <Section title="Maintenance" description="Switched on and off in the list of groups. Only players with the permission aether.maintenance.bypass can join then.">
+          <Switch label="Players have to leave when it begins" hint={proxy ? "They are disconnected with the message below. Otherwise they can stay until they leave." : "They are moved to the fallback groups with the message below. Otherwise they can stay until they leave."}
+            checked={draft.kickAtMaintenance ?? true} onChange={(kickAtMaintenance) => set({ kickAtMaintenance })} disabled={!editable} />
+        </Section>
+        <Messages kind={kind} value={draft.messages ?? {}} onChange={(messages) => set({ messages })} />
+        {proxy && <ProxyLookEditor value={draft.proxy ?? { tablist: { intervalSeconds: 5, pages: [] }, motd: [], maintenanceMotd: [] }} onChange={(look) => set({ proxy: look })} />}
 
         <Section title="Content" description="Templates are copied in this order, later ones win.">
           <Field label="Templates" hint={templates.data ? `Available: ${templates.data.map((t) => t.name).join(", ") || "none yet"}` : undefined}>{(id) => <ListInput id={id} value={draft.templates ?? []} onChange={(value) => set({ templates: value })} />}</Field>

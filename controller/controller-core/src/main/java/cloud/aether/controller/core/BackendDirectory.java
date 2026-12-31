@@ -88,9 +88,12 @@ public final class BackendDirectory {
                     InstanceService.isInMaintenance(instance, group), instance.version()));
             }
         }
-        var routes = specs.values().stream().filter(g -> g.kind() == InstanceKind.SERVER).sorted(java.util.Comparator.comparing(GroupSpec::name))
-            .map(g -> new Backends.GroupRoute(g.name(), g.routing(), g.maintenance())).toList();
-        return new Backends.Snapshot(revision, backends, routes, proxies(all, roots, specs));
+        var sorted = specs.values().stream().sorted(java.util.Comparator.comparing(GroupSpec::name)).toList();
+        var routes = sorted.stream().filter(g -> g.kind() == InstanceKind.SERVER)
+            .map(g -> new Backends.GroupRoute(g.name(), g.routing(), g.maintenance(), g.kickAtMaintenance(), g.messages())).toList();
+        var proxyGroups = sorted.stream().filter(g -> g.kind() == InstanceKind.PROXY)
+            .map(g -> new Backends.ProxyGroup(g.name(), g.proxy(), g.maintenance(), g.kickAtMaintenance(), g.messages())).toList();
+        return new Backends.Snapshot(revision, backends, routes, proxies(all, roots, specs), proxyGroups);
     }
 
     /** Proxies that players can be transferred to when theirs stops. */

@@ -1,4 +1,4 @@
-# 18. Screen sessions show consoles, but servers do not run in them
+# 20. Screen sessions show consoles, but servers do not run in them
 
 Status: accepted, December 2026
 

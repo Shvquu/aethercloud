@@ -8,12 +8,12 @@ import com.velocitypowered.api.event.connection.LoginEvent;
 import com.velocitypowered.api.event.player.KickedFromServerEvent;
 import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
-import com.velocitypowered.api.event.proxy.ProxyPingEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TranslatableComponent;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.translation.GlobalTranslator;
 import org.slf4j.Logger;
@@ -64,7 +64,12 @@ final class RoutingListener {
             });
         // Without an answer the servers of velocity.toml remain, if there are any.
         if (event.getInitialServer().isEmpty()) {
-            log.warn("There is no server for {}: no running server in the initial groups {}", player.getUsername(), router.initialGroups());
+            var groups = router.initialGroups();
+            if (!groups.isEmpty() && groups.stream().allMatch(router::isGroupInMaintenance)) {
+                player.disconnect(groupMaintenance(groups.getFirst()));
+                return;
+            }
+            log.warn("There is no server for {}: no running server in the initial groups {}", player.getUsername(), groups);
             player.disconnect(settings.text("message.no-server"));
         }
     }
@@ -86,7 +91,7 @@ final class RoutingListener {
         var player = event.getPlayer();
         if (target != null && router.isInMaintenance(target) && !player.hasPermission(Travellers.BYPASS)) {
             event.setResult(ServerPreConnectEvent.ServerResult.denied());
-            var text = settings.text("message.server-maintenance", target);
+            var text = maintenance(target);
             if (event.getPreviousServer() == null) {
                 player.disconnect(text);
             } else {
@@ -119,7 +124,7 @@ final class RoutingListener {
             log.info("{} lost the connection to {} and is moved to {}", player.getUsername(), server, name);
             boolean kicked = reason.isPresent() && router.isAvailable(server);
             event.setResult(KickedFromServerEvent.RedirectPlayer.create(target.get(),
-                kicked ? settings.text("message.kicked", server, reason.get()) : settings.text("message.moved", name)));
+                kicked ? kicked(server, name, reason.get()) : moved(server, name)));
         } else if (router.isKnown(server) || event.getResult() instanceof KickedFromServerEvent.Notify) {
             event.setResult(KickedFromServerEvent.DisconnectPlayer.create(reason.orElseGet(() -> settings.text("message.no-server"))));
         }
@@ -135,16 +140,26 @@ final class RoutingListener {
         return plain.serialize(reason).equals(plain.serialize(GlobalTranslator.render(CONNECTION_ERROR, locale)));
     }
 
-    @Subscribe(priority = 16_000)
-    public void onPing(ProxyPingEvent event) {
-        var builder = event.getPing().asBuilder();
-        if (settings.networkPlayersInPing()) {
-            builder.onlinePlayers(Math.max(proxy.getPlayerCount(), router.playersOnServers()));
-        }
-        if (instance.get().maintenance() && settings.has("ping.maintenance")) {
-            builder.description(settings.text("ping.maintenance"));
-        }
-        event.setPing(builder.build());
+    /** Text for players who may not be on a server because of maintenance. The one of its group comes first. */
+    Component maintenance(String server) {
+        return settings.render(router.message(server, "maintenance").orElseGet(() -> settings.template("message.server-maintenance")),
+            Placeholder.unparsed("server", server));
+    }
+
+    Component groupMaintenance(String group) {
+        return settings.render(router.groupMessage(group, "maintenance").orElseGet(() -> settings.template("message.server-maintenance")),
+            Placeholder.unparsed("server", group));
+    }
+
+    /** Text for a player whose server is gone. */
+    Component moved(String from, String to) {
+        return settings.render(router.message(from, "moved").orElseGet(() -> settings.template("message.moved")),
+            Placeholder.unparsed("server", to), Placeholder.unparsed("from", from));
+    }
+
+    private Component kicked(String from, String to, Component reason) {
+        return settings.render(router.message(from, "kicked").orElseGet(() -> settings.template("message.kicked")),
+            Placeholder.unparsed("server", from), Placeholder.unparsed("target", to), Placeholder.component("reason", reason));
     }
 
     /** Text for a player whose request to go to {@code target} failed. */

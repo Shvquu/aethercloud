@@ -12,6 +12,11 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
   [NODE.md](documentation/NODE.md#consoles-with-screen). Servers have a session from their next start with the new agent.
 - **Persistence can be switched** while a group has servers. Switched on, running servers keep the files they have. Switched off, their files are moved to `discarded` on the root before the next start, never deleted. Upgrade the node agents to use it.
 
+- **Proxies: tab list, server list, maintenance and messages** are settings of the groups, in the dashboard, the command line and the API, and change without a restart. Texts above and below
+  the player list, several texts for the server list and others during maintenance, and own messages, also for each server group, see [VELOCITY.md](documentation/VELOCITY.md#maintenance).
+  **Changed**: when maintenance of a group begins, players without `aether.maintenance.bypass` have to leave: those on servers go to the fallback groups, those on proxies are disconnected.
+  `kick-at-maintenance: false` lets them stay as before. Upgrade the nodes, too.
+
 ## 1.0.0 (31 December 2026)
 
 The first version.
