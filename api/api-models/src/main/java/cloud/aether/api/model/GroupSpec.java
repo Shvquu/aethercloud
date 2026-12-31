@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 /**
  * Definition of a server group or proxy group.
  *
- * @param version    Minecraft version for servers, Velocity version for proxies ({@code latest} is allowed for proxies)
+ * @param minecraftVersion release for servers, Velocity version for proxies ({@code latest} is allowed for proxies)
  * @param build      pinned software build, or null for the newest stable one
  * @param persistent instances keep their directory and stay on their root
  * @param properties additional {@code server.properties} entries

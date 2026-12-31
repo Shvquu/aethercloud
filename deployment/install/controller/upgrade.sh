@@ -23,6 +23,7 @@ fi
 
 # Jars that an earlier release brought along; modules of others in the same directory stay.
 old_modules=$(cd "$AETHER_HOME/controller/modules" && ls ./*.jar)
+previous=""
 activate_release controller "$bundle"
 (cd "$AETHER_HOME/modules" && rm -f -- $old_modules)
 cp "$AETHER_HOME"/controller/modules/*.jar "$AETHER_HOME/modules/"

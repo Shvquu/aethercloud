@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      gradle: { patterns: ["*"] }
+    ignore:
+      # The plugins are built against the oldest supported platform on purpose.
+      - dependency-name: "io.papermc.paper:paper-api"
+      - dependency-name: "com.velocitypowered:velocity-api"
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule: { interval: weekly }
+    groups:
+      npm: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/setup"]
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /deployment/docker
+    schedule: { interval: weekly }

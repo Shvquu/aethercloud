@@ -3,7 +3,7 @@
 
 umask 022
 AETHER_HOME=/opt/aether
-AETHER_ETC=/etc/aether
+export AETHER_ETC=/etc/aether
 KEEP_RELEASES=3
 
 say() { printf '\033[35m==>\033[0m %s\n' "$*"; }
@@ -78,6 +78,7 @@ activate_release() {
     local component=$1 bundle=$2 version target
     version=$(cat "$bundle/VERSION")
     target=$AETHER_HOME/releases/$component-$version-$(date +%Y%m%d%H%M%S)
+    # shellcheck disable=SC2034 # Used by the scripts that source this file.
     previous=$(readlink "$AETHER_HOME/$component" || true)
     install -d -m 0755 "$AETHER_HOME" "$AETHER_HOME/releases"
     cp -r "$bundle" "$target"

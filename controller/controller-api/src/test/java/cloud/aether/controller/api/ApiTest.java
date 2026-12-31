@@ -131,6 +131,30 @@ class ApiTest {
     }
 
     @Test
+    void everyEndpointAndEventIsDocumented() throws Exception {
+        var documentation = Files.readString(Path.of("../../documentation/API.md"));
+        app.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class).getHandlerMethods().forEach((mapping, method) -> {
+            if (method.getBeanType().getPackageName().startsWith("cloud.aether")) {
+                for (var path : mapping.getPatternValues()) {
+                    var local = path.substring("/api/v1".length());
+                    var methods = mapping.getMethodsCondition().getMethods();
+                    if (methods.isEmpty()) {
+                        assertThat(documentation).contains("`" + local + "`");
+                    }
+                    methods.forEach(verb -> assertThat(documentation).contains("`" + verb + " " + local + "`"));
+                }
+            }
+        });
+        for (var field : cloud.aether.api.model.EventTypes.class.getFields()) {
+            assertThat(documentation).contains("| `" + field.get(null) + "` |");
+        }
+        cloud.aether.api.model.Permissions.CORE.forEach(permission -> assertThat(documentation).contains("`" + permission + "`"));
+        for (var code : cloud.aether.common.ErrorCode.values()) {
+            assertThat(documentation).contains("| `" + code + "` | " + code.httpStatus() + " |");
+        }
+    }
+
+    @Test
     void nothingIsReadableWithoutSignIn() throws Exception {
         for (var path : List.of("/system/status", "/roots", "/servers", "/users", "/tokens", "/audit", "/system/metrics", "/modules/hello/api/greeting", "/unknown")) {
             assertThat(call(null, "GET", path, null).status()).as(path).isIn(401, 404);

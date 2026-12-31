@@ -1,4 +1,4 @@
-plugins { id("aether.java-library") }
+plugins { id("aether.published") }
 
 dependencies {
     api(platform(libs.spring.boot.bom))

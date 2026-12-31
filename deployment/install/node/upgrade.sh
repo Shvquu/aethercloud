@@ -26,6 +26,7 @@ stable() {
     [ "$pid" = "$(systemctl show -p MainPID --value aether-node)" ]
 }
 
+previous=""
 activate_release node "$bundle"
 if ! systemctl is-active --quiet aether-node; then
     install -m 0644 "$bundle/systemd/aether-node.service" /etc/systemd/system/aether-node.service

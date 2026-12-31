@@ -52,3 +52,6 @@ distributions.main {
         from(layout.settingsDirectory.dir("deployment/install/controller")) { filePermissions { unix("rwxr-xr-x") } }
     }
 }
+
+// ApiTest checks that the documentation covers the whole API.
+tasks.test { inputs.file(rootProject.file("documentation/API.md")).withPathSensitivity(PathSensitivity.NONE) }

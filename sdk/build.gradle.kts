@@ -1,4 +1,4 @@
-plugins { id("aether.java-library") }
+plugins { id("aether.published") }
 
 description = "Asynchronous Java client for the AETHER REST and WebSocket API"
 
