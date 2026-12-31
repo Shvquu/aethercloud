@@ -1,6 +1,6 @@
 # Project status
 
-Last update: 31 December 2026. Version: 0.1.0-SNAPSHOT, before the first release.
+Last update: 31 December 2026. Released: [1.0.0](https://github.com/Shvquu/aethercloud/releases/tag/v1.0.0). In development: 1.1.0-SNAPSHOT.
 
 ## Completed milestones
 
@@ -17,7 +17,7 @@ Last update: 31 December 2026. Version: 0.1.0-SNAPSHOT, before the first release
 
 ## Current milestone
 
-**9 Production readiness.** Installers, containers, backups, security review, load test, documentation, automated checks and the release workflow are done. What is left is listed
+**9 Production readiness.** Installers, containers, backups, security review, load test, documentation, automated checks and the first release are done. What is left is listed
 under *Next development tasks*.
 
 ## Implemented features
@@ -55,6 +55,7 @@ None at the moment.
 | Player connections through real Velocity 3.4 and 4.4 | pass |
 | Dashboard in Chrome with accessibility checks | pass |
 | Installing, upgrading, backup and restore on Ubuntu 22.04 and 24.04, Debian 12 and 13; container images | pass |
+| Release 1.0.0: built from the tag, installed on a fresh Ubuntu 24.04, archives and images published | pass |
 | Libraries used from a Gradle and a Maven project | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |
 | Load: 50 roots, 1,500 servers, 15,000 players, simulated | [results](documentation/CONTROLLER.md#size) |
@@ -63,5 +64,4 @@ None at the moment.
 ## Next development tasks
 
 1. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
-2. Publish `v0.1.0` by pushing the tag, see [DEVELOPMENT.md](documentation/DEVELOPMENT.md#releases).
-3. After that: backups of persistent servers, separation of servers on one root, a type for Folia.
+2. After that: backups of persistent servers, separation of servers on one root, a type for Folia.
