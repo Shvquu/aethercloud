@@ -1,0 +1,21 @@
+# A root server in a container. Copy .env.example to .env and enter the address and token that the dashboard shows
+# when you add a root server, then: docker compose -f node.compose.yml up -d
+name: aether-node
+
+services:
+  node:
+    image: ${NODE_IMAGE:-aether-node}
+    restart: unless-stopped
+    init: true
+    # Servers and proxies choose their ports from the range of the root, and must be reachable for players and other roots.
+    network_mode: host
+    # Enough time for all servers to save.
+    stop_grace_period: 3m
+    environment:
+      AETHER_ENROLL_CONTROLLER: ${ENROLL_CONTROLLER:-}
+      AETHER_ENROLL_TOKEN: ${ENROLL_TOKEN:-}
+    volumes:
+      - node:/var/lib/aether-node
+
+volumes:
+  node:

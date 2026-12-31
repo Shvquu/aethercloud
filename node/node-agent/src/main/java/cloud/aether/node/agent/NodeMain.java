@@ -19,6 +19,8 @@ import java.util.concurrent.CountDownLatch;
 public final class NodeMain implements Runnable {
     /** Tells the service manager that the exit was intended to be followed by a restart. */
     static final int EXIT_RESTART = 75;
+    /** The operator has to do something first, so that starting again would not help. */
+    static final int EXIT_CONFIG = 78;
 
     static final class Version implements CommandLine.IVersionProvider {
         @Override
@@ -50,6 +52,9 @@ public final class NodeMain implements Runnable {
         @Override
         public Integer call() throws Exception {
             var config = main.load();
+            if (NodeIdentity.load(config).isEmpty()) {
+                throw new ConfigException("This node is not enrolled. Run 'aether-node enroll' with a token from 'aether root register'", null);
+            }
             var end = new CountDownLatch(1);
             var exitCode = new java.util.concurrent.atomic.AtomicInteger();
             var agent = new NodeAgent(config, Connection.Options.DEFAULT, () -> {
@@ -103,7 +108,7 @@ public final class NodeMain implements Runnable {
             } else {
                 e.printStackTrace();
             }
-            return 1;
+            return e instanceof ConfigException ? EXIT_CONFIG : 1;
         }).execute(args);
         System.exit(code);
     }

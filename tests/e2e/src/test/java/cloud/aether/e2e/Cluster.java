@@ -117,7 +117,14 @@ final class Cluster implements AutoCloseable {
     }
 
     void startNode(String name) throws Exception {
-        var agent = new NodeAgent(config(name), OPTIONS, () -> { });
+        startNode(name, false);
+    }
+
+    /** @param stopServers end the servers together with the agent, as in a container */
+    void startNode(String name, boolean stopServers) throws Exception {
+        var c = config(name);
+        var agent = new NodeAgent(new NodeConfig(c.controllers(), c.dataDirectory(), c.pluginsDirectory(), c.templatesDirectory(), c.javaHomes(), c.software(),
+            stopServers, c.consoleMaxMb()), OPTIONS, () -> { });
         agent.start();
         agents.put(name, agent);
         await(() -> core.state().status(core.view().requireRoot(name)) == NodeStatus.ONLINE);

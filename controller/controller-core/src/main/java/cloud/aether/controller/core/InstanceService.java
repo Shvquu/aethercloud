@@ -360,8 +360,10 @@ public final class InstanceService {
         }
         for (var instance : instances.findByRoot(root.id())) {
             if (!reported.contains(instance.id()) && (instance.state().isActive() || instance.state() == InstanceState.LOST)) {
-                mutate(instance.id(), current -> current.isWanted() ? failed(current, "The node no longer runs this instance")
-                    : current.withState(InstanceState.STOPPED, clock.instant()));
+                mutate(instance.id(), current -> !current.isWanted() ? current.withState(InstanceState.STOPPED, clock.instant())
+                    // The node had not started it yet, or was shutting down when it was asked to. That is no failure of the server.
+                    : current.state() == InstanceState.PREPARING ? current.withState(InstanceState.PENDING, clock.instant())
+                    : failed(current, "The node no longer runs this instance"));
             }
         }
         wakeUp.run();

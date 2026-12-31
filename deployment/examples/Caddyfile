@@ -1,0 +1,8 @@
+# HTTPS for the dashboard and the API with Caddy, which gets and renews the certificate by itself.
+# In controller.yml: security.trusted-proxies: [127.0.0.1]
+cloud.example.com {
+	reverse_proxy 127.0.0.1:7400
+	request_body {
+		max_size 4GB
+	}
+}

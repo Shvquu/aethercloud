@@ -84,6 +84,7 @@ class LifecycleTest {
         final Map<String, Backends.View> backends = new ConcurrentHashMap<>();
         final List<Object> received = java.util.Collections.synchronizedList(new ArrayList<>());
         volatile boolean refuse;
+        volatile boolean shuttingDown;
 
         @Override
         public boolean isConnected(String nodeId) {
@@ -100,6 +101,9 @@ class LifecycleTest {
             var mine = running.computeIfAbsent(nodeId, id -> new ConcurrentHashMap<>());
             switch (message) {
                 case NodeMessages.StartInstance start -> {
+                    if (shuttingDown) {
+                        return CompletableFuture.failedFuture(new AetherException(ErrorCode.NODE_UNAVAILABLE, "The node is shutting down"));
+                    }
                     if (refuse) {
                         return CompletableFuture.failedFuture(new AetherException(ErrorCode.INTERNAL, "no Java runtime"));
                     }
@@ -570,6 +574,18 @@ class LifecycleTest {
             zip.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
         return out.toByteArray();
+    }
+
+    @Test
+    void startsThatANodeCouldNotTakeAreNoCrashes() throws Exception {
+        var root = addRoot("a");
+        nodes.shuttingDown = true;
+        addGroup("Lobby", "\"minServers\":1");
+        eventually(() -> !members("Lobby").isEmpty() && only("Lobby").state() == InstanceState.PREPARING);
+        nodes.shuttingDown = false;
+        nodes.connect(root);
+        eventuallyRunning("Lobby", 1);
+        assertThat(only("Lobby").crashes()).isZero();
     }
 
     @Test

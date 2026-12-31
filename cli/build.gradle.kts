@@ -1,6 +1,6 @@
 plugins {
     id("aether.java-library")
-    application
+    id("aether.release")
 }
 
 description = "Command line client of AETHER"
@@ -18,4 +18,14 @@ application {
     applicationName = "aether"
     // A client that runs for a moment: start fast and stay small.
     applicationDefaultJvmArgs = listOf("-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-Xshare:auto", "-Xmx256m")
+}
+
+distributions.main { distributionBaseName.set("aether-cli") }
+
+// For the controller's release, which brings the command line along.
+configurations.create("installation") { isCanBeResolved = false }
+artifacts {
+    // For Windows.
+    add("release", tasks.distZip)
+    add("installation", tasks.installDist.map { it.destinationDir }) { builtBy(tasks.installDist) }
 }

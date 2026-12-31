@@ -66,8 +66,18 @@ public final class ServerProcess {
         INHERITED.stream().filter(inherited::containsKey).forEach(name -> environment.put(name, inherited.get(name)));
         environment.putAll(launch.environment());
         var process = builder.start();
+        preferForOutOfMemory(process.pid());
         var startedAt = process.info().startInstant().orElseGet(Instant::now);
         return new ServerProcess(process.toHandle(), startedAt, process.getOutputStream(), process.onExit().thenApply(p -> new Exit(p.exitValue())));
+    }
+
+    /** When the machine runs out of memory, Linux should end a server, which is restarted, rather than the agent that looks after all of them. */
+    private static void preferForOutOfMemory(long pid) {
+        try {
+            Files.writeString(Path.of("/proc/" + pid + "/oom_score_adj"), "300");
+        } catch (IOException e) {
+            LOG.debug("Cannot set the memory priority of process {}", pid, e);
+        }
     }
 
     /** Finds a process that was started by an earlier run of the agent. Empty when it has ended or the id was reused. */

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -133,6 +134,22 @@ class ClusterTest {
         return cluster.core.instances().send(instance, new cloud.aether.protocol.message.NodeMessages.ListProcesses(),
             cloud.aether.protocol.message.NodeMessages.ProcessList.class).join().processes().stream().filter(p -> p.instanceId().equals(instance.id()))
             .findFirst().orElseThrow().pid();
+    }
+
+    @Test
+    void nodesInContainersTakeTheirServersDown() throws Exception {
+        cluster.addNode("eu");
+        cluster.stopNode("eu");
+        cluster.startNode("eu", true);
+        lobby(2);
+        var pids = cluster.awaitRunning("Lobby", 2).stream().map(this::pid).toList();
+        var started = System.nanoTime();
+        cluster.stopNode("eu");
+        // The controller replaces stopped servers, and must not do that on a node that is about to end.
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(20));
+        assertThat(pids).allMatch(pid -> ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isEmpty());
+        cluster.startNode("eu", true);
+        cluster.awaitRunning("Lobby", 2);
     }
 
     @Test

@@ -207,7 +207,8 @@ public final class NodeAgent implements AutoCloseable {
     /** Ends the agent. Servers keep running unless the configuration says otherwise. */
     @Override
     public void close() throws IOException {
-        if (config.stopServersOnShutdown()) {
+        if (config.stopServersOnShutdown() || machineIsShuttingDown()) {
+            LOG.info("Stopping all servers");
             instances.stopAll(Duration.ofSeconds(90));
         }
         controller.flush(undelivered -> {
@@ -218,6 +219,24 @@ public final class NodeAgent implements AutoCloseable {
         controller.close();
         instances.close();
         links.close();
+    }
+
+    /** Servers outlive the agent, but not the machine. Asks systemd, which knows whether the machine is about to stop or restart. */
+    private static boolean machineIsShuttingDown() {
+        try {
+            var process = new ProcessBuilder("systemctl", "is-system-running").redirectErrorStream(true).start();
+            process.getOutputStream().close();
+            if (!process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return false;
+            }
+            return new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip().equals("stopping");
+        } catch (IOException e) {
+            return false; // Not managed by systemd.
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /** Redeems an enrollment token and stores the node's identity. */

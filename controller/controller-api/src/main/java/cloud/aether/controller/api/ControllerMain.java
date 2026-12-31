@@ -13,13 +13,17 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Starts a controller: {@code aether-controller [--config <file>]}. */
+/**
+ * Starts a controller: {@code aether-controller [--config <file>]}. With {@code --health} it asks the running controller with the
+ * same configuration for its state instead, and ends with 0 if that works.
+ */
 public final class ControllerMain {
     private ControllerMain() {
     }
 
     public static void main(String[] args) {
         var file = System.getenv().getOrDefault("AETHER_CONFIG_FILE", "/etc/aether/controller.yml");
+        boolean health = false;
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--version")) {
                 System.out.println("aether-controller " + AetherVersion.current());
@@ -27,13 +31,18 @@ public final class ControllerMain {
             }
             if (args[i].equals("--config") && i + 1 < args.length) {
                 file = args[++i];
+            } else if (args[i].equals("--health")) {
+                health = true;
             } else {
-                System.err.println("Usage: aether-controller [--config <file>] [--version]");
+                System.err.println("Usage: aether-controller [--config <file>] [--health] [--version]");
                 System.exit(2);
             }
         }
         try {
             var config = new ConfigLoader("AETHER_CONTROLLER", System.getenv()).load(Path.of(file), ControllerConfig.class);
+            if (health) {
+                System.exit(HealthCheck.run(config.http()));
+            }
             System.setProperty("aether.log.dir", config.data().resolve("logs").toString());
             start(config);
         } catch (ConfigException e) {

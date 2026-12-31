@@ -1,0 +1,43 @@
+# A controller with PostgreSQL. Copy .env.example to .env first, then: docker compose up -d
+# A root server on the same or another machine: docker compose -f node.compose.yml up -d
+name: aether
+
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aether
+      POSTGRES_DB: aether
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aether"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  controller:
+    image: ${CONTROLLER_IMAGE:-aether-controller}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 1m
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      AETHER_CONTROLLER_DATABASE__URL: jdbc:postgresql://database:5432/aether
+      AETHER_CONTROLLER_DATABASE__PASSWORD: ${DATABASE_PASSWORD}
+      AETHER_CONTROLLER_NODES__ADVERTISE: ${ADVERTISE:?Set ADVERTISE in .env}
+      AETHER_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    ports:
+      # The dashboard, for this machine only. Put a web server with HTTPS in front, see documentation/INSTALLATION.md.
+      - "127.0.0.1:7400:7400"
+      - "7420:7420"
+    volumes:
+      - controller:/var/lib/aether-controller
+
+volumes:
+  database:
+  controller:

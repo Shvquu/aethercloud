@@ -3,6 +3,7 @@ package cloud.aether.node.agent;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.InstanceStats;
 import cloud.aether.common.AetherException;
+import cloud.aether.common.ErrorCode;
 import cloud.aether.common.crypto.Hashing;
 import cloud.aether.common.crypto.SecretBox;
 import cloud.aether.common.minecraft.SoftwareType;
@@ -95,6 +96,7 @@ final class InstanceManager {
     private final Map<String, Managed> instances = new ConcurrentHashMap<>();
     private final ExecutorService workers = Threads.virtual("aether-instance");
     private volatile LinkServer link;
+    private volatile boolean closing;
 
     InstanceManager(NodeConfig config, String nodeName, JavaRuntimes java, SoftwareRepository software, InstanceFiles files, MachineMonitor monitor, Output output) {
         this.config = config;
@@ -166,6 +168,10 @@ final class InstanceManager {
         directory(spec.instanceId());
         var managed = new Managed(spec, Hashing.randomSecret(32), console(spec.instanceId()), InstanceState.PREPARING);
         var accepted = instances.compute(spec.instanceId(), (id, current) -> {
+            if (closing) {
+                // The controller replaces the servers that stop now. It has to wait until this agent is back, or gone for good.
+                throw new AetherException(ErrorCode.NODE_UNAVAILABLE, "The node is shutting down");
+            }
             if (current != null && current.state.isActive()) {
                 if (current.state == InstanceState.STOPPING) {
                     throw AetherException.conflict(spec.name() + " is still stopping");
@@ -502,6 +508,7 @@ final class InstanceManager {
     }
 
     void stopAll(Duration timeout) {
+        closing = true;
         instances.keySet().forEach(id -> stop(id, false, "the node is shutting down"));
         long deadline = System.nanoTime() + timeout.toNanos();
         while (!instances.isEmpty() && System.nanoTime() < deadline) {
