@@ -2,6 +2,7 @@ package cloud.aether.e2e;
 
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceState;
+import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.RootLimits;
 import cloud.aether.api.model.RootRequest;
@@ -92,10 +93,13 @@ class CloudflareTest {
                 NodeAgent.enroll(config, "127.0.0.1:" + nodePort, enrollment.token());
                 start(config, "root-" + i);
             }
+            // With only one root online, both proxies would start there and leave together.
+            await(() -> Stack.online(aether, 2));
             aether.proxyGroups().create(Json.read("""
                 {"name":"Proxy","type":"VELOCITY","minecraftVersion":"latest","minServers":2,"maxServers":2,"memory":{"min":128,"max":128},
                  "resources":{"ramLimit":256,"cpuLimit":1,"diskMb":64},"recovery":{"onRootFailure":"WAIT"}}""", GroupSpec.class)).join();
             await(() -> aether.proxies().list().join().stream().filter(p -> p.state() == InstanceState.RUNNING).count() == 2);
+            assertThat(aether.proxies().list().join()).extracting(InstanceView::rootName).doesNotHaveDuplicates();
 
             var created = aether.modules().call("cloudflare", "POST", "/records", Map.of("zone", ZONE, "name", "play.example.com", "type", "SRV", "proxyGroup", "Proxy",
                 "withdrawDelaySeconds", 1)).join();

@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Timeout(20)
 class ConnectionTest {
-    private static final Connection.Options FAST = new Connection.Options(Duration.ofMillis(100), Duration.ofMillis(600), Duration.ofSeconds(2));
+    private static final Connection.Options FAST = new Connection.Options(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofSeconds(2));
+    /** For tests that are not about timeouts: a busy machine may stop for longer than {@link #FAST} allows. */
+    private static final Connection.Options PATIENT = new Connection.Options(Duration.ofMillis(100), Duration.ofSeconds(15), Duration.ofSeconds(15));
     private ServerSocket listener;
     private final List<AutoCloseable> resources = new ArrayList<>();
 
@@ -43,10 +45,10 @@ class ConnectionTest {
         }
     }
 
-    private Connection[] pair(Dispatcher<String> server) throws Exception {
+    private Connection[] pair(Connection.Options options, Dispatcher<String> server) throws Exception {
         var socket = new Socket(InetAddress.getLoopbackAddress(), listener.getLocalPort());
-        var a = new Connection(socket, FAST);
-        var b = new Connection(listener.accept(), FAST);
+        var a = new Connection(socket, options);
+        var b = new Connection(listener.accept(), options);
         resources.add(a);
         resources.add(b);
         a.start("client", new Dispatcher<>());
@@ -56,7 +58,7 @@ class ConnectionTest {
 
     @Test
     void correlatesConcurrentRequestsAndTransportsErrors() throws Exception {
-        var pair = pair(new Dispatcher<String>()
+        var pair = pair(PATIENT, new Dispatcher<String>()
             .onRequest(NodeMessages.FetchLogs.class, (c, m) -> {
                 if (m.lines() < 0) {
                     throw AetherException.notFound("Instance", m.instanceId());
@@ -69,7 +71,7 @@ class ConnectionTest {
             answers.add(pair[0].request(new NodeMessages.FetchLogs("i" + i, i), NodeMessages.FetchLogs.class));
         }
         for (int i = 0; i < 50; i++) {
-            assertThat(answers.get(i).get(5, TimeUnit.SECONDS)).isEqualTo(new NodeMessages.FetchLogs("i" + i + "!", i));
+            assertThat(answers.get(i).get(15, TimeUnit.SECONDS)).isEqualTo(new NodeMessages.FetchLogs("i" + i + "!", i));
         }
         assertThatThrownBy(() -> pair[0].request(new NodeMessages.FetchLogs("x", -1), NodeMessages.FetchLogs.class).join())
             .hasRootCauseInstanceOf(AetherException.class).hasMessageContaining("'x' does not exist");
@@ -79,8 +81,8 @@ class ConnectionTest {
 
     @Test
     void pingsKeepAnIdleConnectionOpenAndSilenceClosesIt() throws Exception {
-        var pair = pair(new Dispatcher<>());
-        Thread.sleep(1500);
+        var pair = pair(FAST, new Dispatcher<>());
+        Thread.sleep(3000);
         assertThat(pair[0].isOpen()).isTrue();
 
         var silent = new Socket(InetAddress.getLoopbackAddress(), listener.getLocalPort());
@@ -96,7 +98,7 @@ class ConnectionTest {
     void refusesOversizedFramesBeforeAuthentication() throws Exception {
         var socket = new Socket(InetAddress.getLoopbackAddress(), listener.getLocalPort());
         resources.add(socket);
-        var connection = new Connection(listener.accept(), FAST);
+        var connection = new Connection(listener.accept(), PATIENT);
         var reason = new CompletableFuture<String>();
         connection.onClose(reason::complete);
         connection.start("server", new Dispatcher<>());
@@ -114,7 +116,7 @@ class ConnectionTest {
             received.add(m.instanceId());
             latch.countDown();
         });
-        var first = pair(dispatcher);
+        var first = pair(PATIENT, dispatcher);
         outbox.attach(first[0]);
         outbox.publish(new NodeMessages.InstanceOutput("during", List.of()));
         await(() -> outbox.size() == 0);
@@ -122,7 +124,7 @@ class ConnectionTest {
         first[0].close();
         outbox.publish(new NodeMessages.InstanceOutput("offline", List.of()));
         assertThat(outbox.size()).isEqualTo(1);
-        outbox.attach(pair(dispatcher)[0]);
+        outbox.attach(pair(PATIENT, dispatcher)[0]);
         assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(received).containsExactly("before", "during", "offline");
         await(() -> outbox.size() == 0);
