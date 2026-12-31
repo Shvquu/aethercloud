@@ -68,3 +68,12 @@ tasks.register<JavaExec>("stack") {
     args(providers.gradleProperty("port").getOrElse("7410"), layout.settingsDirectory.dir("dashboard/out").asFile.path,
         layout.buildDirectory.dir("modules").get().asFile.path)
 }
+
+// Measures a controller with simulated nodes: ./gradlew :tests:e2e:load -Pnodes=50 -Pservers=1000 -Pplayers=10000
+tasks.register<JavaExec>("load") {
+    description = "Measures a controller with many simulated nodes, servers and players."
+    group = "verification"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "cloud.aether.e2e.LoadTest"
+    args(listOf("nodes" to "20", "servers" to "500", "players" to "5000").map { providers.gradleProperty(it.first).getOrElse(it.second) })
+}

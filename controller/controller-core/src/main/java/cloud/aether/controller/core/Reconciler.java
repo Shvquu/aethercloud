@@ -19,12 +19,14 @@ import org.slf4j.LoggerFactory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 /**
@@ -48,6 +50,8 @@ public final class Reconciler {
     private final ExecutorService workers;
     private final CoreConfig config;
     private final Clock clock;
+    /** Not a monitor: on Java 21 a virtual thread that waits inside one keeps its carrier thread, and all of them could end up waiting. */
+    private final ReentrantLock lock = new ReentrantLock();
     /** Requests on their way, with the time after which they are repeated. */
     private final Map<String, Instant> inFlight = new ConcurrentHashMap<>();
 
@@ -68,7 +72,22 @@ public final class Reconciler {
         this.clock = clock;
     }
 
-    public synchronized void run() {
+    public void run() {
+        run(() -> { });
+    }
+
+    /** @param begins called when the pass begins to look at the state; changes before that moment are part of it */
+    public void run(Runnable begins) {
+        lock.lock();
+        try {
+            begins.run();
+            pass();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void pass() {
         var specs = groups.findAll().stream().collect(Collectors.toMap(GroupSpec::name, g -> g));
         var all = instances.findAll();
         var roots = view.candidates(all).stream().collect(Collectors.toMap(c -> c.root().id(), c -> c.root()));
@@ -225,12 +244,17 @@ public final class Reconciler {
 
     private void startPending(Map<String, GroupSpec> specs) {
         var now = clock.instant();
-        var pending = instances.findAll().stream()
+        var all = instances.findAll();
+        var pending = all.stream()
             .filter(i -> i.state() == InstanceState.PENDING && i.desired() == Desired.RUNNING && (i.notBefore() == null || !i.notBefore().isAfter(now)))
             .sorted(Comparator.comparing((Instance i) -> -specs.get(i.group()).priority()).thenComparing(Instance::createdAt)).toList();
+        if (pending.isEmpty()) {
+            return;
+        }
+        var candidates = new ArrayList<>(view.candidates(all));
         for (var instance : pending) {
             try {
-                place(instance, specs.get(instance.group()));
+                place(instance, specs.get(instance.group()), candidates);
             } catch (RuntimeException e) {
                 postpone(instance, AetherException.describe(e));
                 if (!(e instanceof AetherException)) {
@@ -244,7 +268,8 @@ public final class Reconciler {
         service.mutate(instance.id(), i -> i.withFailure(i.crashes(), reason, clock.instant().plus(RETRY.dividedBy(2))));
     }
 
-    private void place(Instance pending, GroupSpec group) {
+    /** @param candidates the roots and what runs on them; updated with the new instance */
+    private void place(Instance pending, GroupSpec group, List<Scheduler.Candidate> candidates) {
         var network = settings.network();
         if (!group.type().isProxy() && !network.eulaAccepted()) {
             postpone(pending, "Accept the Minecraft EULA in the system settings (aether settings --accept-eula) before starting servers");
@@ -254,7 +279,6 @@ public final class Reconciler {
         // Dynamic instances follow their group; persistent ones keep the limits set on them.
         var wanted = pending.persistent() ? pending : pending.withLimits(group.memory().max(), group.resources().ramLimit(),
             group.resources().cpuLimit(), pending.maintenance());
-        var candidates = view.candidates();
         var decision = scheduler.place(group, new Scheduler.Needs(wanted.ramLimitMb(), wanted.cpuLimit(), wanted.diskMb()), candidates,
             pending.pinnedRoot() ? pending.rootId() : null);
         if (decision.root() == null) {
@@ -271,6 +295,10 @@ public final class Reconciler {
             return;
         }
         var instance = placed.get();
+        var occupants = new ArrayList<>(candidate.instances());
+        occupants.removeIf(i -> i.id().equals(instance.id()));
+        occupants.add(instance);
+        candidates.set(candidates.indexOf(candidate), new Scheduler.Candidate(candidate.root(), candidate.status(), candidate.usage(), occupants));
         LOG.info("Starting {} on {} (port {})", instance.name(), root.name(), port);
         nodes.request(root.node().id(), startMessage(instance, group, layers, network), Void.class).whenCompleteAsync((ok, error) -> {
             if (error != null && !isUnavailable(error)) {

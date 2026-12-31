@@ -90,9 +90,8 @@ public final class ControlPlane implements AutoCloseable {
     private void reconcileSoon() {
         if (running && reconcileQueued.compareAndSet(false, true)) {
             workers.execute(() -> {
-                reconcileQueued.set(false);
                 try {
-                    reconciler.run();
+                    reconciler.run(() -> reconcileQueued.set(false));
                 } catch (RuntimeException e) {
                     LOG.error("Reconciling failed; the next pass tries again", e);
                 }

@@ -36,6 +36,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // One carrier thread for all virtual threads: code that blocks inside a monitor on Java 21 fails here instead of on a busy machine.
+    systemProperty("jdk.virtualThreadScheduler.parallelism", 1)
     testLogging {
         events("failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

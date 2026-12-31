@@ -55,6 +55,7 @@ import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleBiFunction;
@@ -83,6 +84,8 @@ class ModuleHost {
     private final ControllerCore core;
     private final SecretBox secrets;
     private final Path directory;
+    /** Not a monitor: on Java 21 a virtual thread that waits inside one keeps its carrier thread, and all of them could end up waiting. */
+    private final ReentrantLock lock = new ReentrantLock();
     private final Map<String, Loaded> modules = new TreeMap<>();
     private final ExecutorService workers = Threads.virtual("aether-module");
 
@@ -93,19 +96,24 @@ class ModuleHost {
     }
 
     /** Loads every module and enables those an administrator has enabled before. */
-    synchronized void start() {
-        if (!Files.isDirectory(directory)) {
-            return;
-        }
-        try (var jars = Files.list(directory)) {
-            jars.filter(j -> j.toString().endsWith(".jar")).sorted().forEach(this::load);
-        } catch (IOException e) {
-            LOG.error("Cannot read the module directory {}", directory, e);
-        }
-        for (var loaded : modules.values()) {
-            if (core.modules().find(loaded.descriptor.id()).map(ModuleRow::enabled).orElse(false)) {
-                tryEnable(loaded);
+    void start() {
+        lock.lock();
+        try {
+            if (!Files.isDirectory(directory)) {
+                return;
             }
+            try (var jars = Files.list(directory)) {
+                jars.filter(j -> j.toString().endsWith(".jar")).sorted().forEach(this::load);
+            } catch (IOException e) {
+                LOG.error("Cannot read the module directory {}", directory, e);
+            }
+            for (var loaded : modules.values()) {
+                if (core.modules().find(loaded.descriptor.id()).map(ModuleRow::enabled).orElse(false)) {
+                    tryEnable(loaded);
+                }
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -151,12 +159,22 @@ class ModuleHost {
 
     // ---- administration ------------------------------------------------------------------------------------------
 
-    synchronized List<ModuleView> list() {
-        return modules.values().stream().map(this::view).toList();
+    List<ModuleView> list() {
+        lock.lock();
+        try {
+            return modules.values().stream().map(this::view).toList();
+        } finally {
+            lock.unlock();
+        }
     }
 
-    synchronized ModuleView get(String id) {
-        return view(require(id));
+    ModuleView get(String id) {
+        lock.lock();
+        try {
+            return view(require(id));
+        } finally {
+            lock.unlock();
+        }
     }
 
     private Loaded require(String id) {
@@ -179,40 +197,50 @@ class ModuleHost {
         return core.modules().find(id).orElseGet(() -> new ModuleRow(false, JsonNodeFactory.instance.objectNode()));
     }
 
-    synchronized ModuleView setEnabled(String id, boolean enabled) {
-        var loaded = require(id);
-        core.modules().save(id, new ModuleRow(enabled, row(id).config()));
-        if (enabled && loaded.context == null) {
-            enable(loaded);
-        } else if (!enabled) {
-            disable(loaded);
-            loaded.error = null;
+    ModuleView setEnabled(String id, boolean enabled) {
+        lock.lock();
+        try {
+            var loaded = require(id);
+            core.modules().save(id, new ModuleRow(enabled, row(id).config()));
+            if (enabled && loaded.context == null) {
+                enable(loaded);
+            } else if (!enabled) {
+                disable(loaded);
+                loaded.error = null;
+            }
+            return view(loaded);
+        } finally {
+            lock.unlock();
         }
-        return view(loaded);
     }
 
     /** Stores a new configuration and restarts the module. Masked secrets keep their stored value. */
-    synchronized ModuleView configure(String id, JsonNode config) {
-        var loaded = require(id);
-        if (!(config instanceof ObjectNode requested)) {
-            throw AetherException.invalid("The configuration must be a JSON object");
-        }
-        var current = row(id);
-        var updated = requested.deepCopy();
-        for (var key : loaded.descriptor.secrets()) {
-            var value = updated.get(key);
-            if (value != null && value.isString() && value.stringValue().equals(MASK)) {
-                updated.set(key, current.config().get(key));
-            } else if (value != null && !value.isNull()) {
-                updated.put(key, secrets.encrypt("module." + id + "." + key, value.isString() ? value.stringValue() : value.toString()));
+    ModuleView configure(String id, JsonNode config) {
+        lock.lock();
+        try {
+            var loaded = require(id);
+            if (!(config instanceof ObjectNode requested)) {
+                throw AetherException.invalid("The configuration must be a JSON object");
             }
+            var current = row(id);
+            var updated = requested.deepCopy();
+            for (var key : loaded.descriptor.secrets()) {
+                var value = updated.get(key);
+                if (value != null && value.isString() && value.stringValue().equals(MASK)) {
+                    updated.set(key, current.config().get(key));
+                } else if (value != null && !value.isNull()) {
+                    updated.put(key, secrets.encrypt("module." + id + "." + key, value.isString() ? value.stringValue() : value.toString()));
+                }
+            }
+            core.modules().save(id, new ModuleRow(current.enabled(), updated));
+            if (current.enabled()) {
+                disable(loaded);
+                enable(loaded);
+            }
+            return view(loaded);
+        } finally {
+            lock.unlock();
         }
-        core.modules().save(id, new ModuleRow(current.enabled(), updated));
-        if (current.enabled()) {
-            disable(loaded);
-            enable(loaded);
-        }
-        return view(loaded);
     }
 
     private void tryEnable(Loaded loaded) {
@@ -251,13 +279,18 @@ class ModuleHost {
         }
     }
 
-    synchronized void stop() {
-        modules.values().forEach(m -> {
-            disable(m);
-            closeQuietly(m.loader);
-        });
-        modules.clear();
-        workers.shutdown();
+    void stop() {
+        lock.lock();
+        try {
+            modules.values().forEach(m -> {
+                disable(m);
+                closeQuietly(m.loader);
+            });
+            modules.clear();
+            workers.shutdown();
+        } finally {
+            lock.unlock();
+        }
     }
 
     private static void closeQuietly(URLClassLoader loader) {
@@ -270,16 +303,24 @@ class ModuleHost {
         }
     }
 
-    synchronized Collection<String> permissions() {
-        return modules.values().stream().flatMap(m -> m.descriptor.permissions().stream()).toList();
+    Collection<String> permissions() {
+        lock.lock();
+        try {
+            return modules.values().stream().flatMap(m -> m.descriptor.permissions().stream()).toList();
+        } finally {
+            lock.unlock();
+        }
     }
 
     // ---- routes --------------------------------------------------------------------------------------------------
 
     Object call(Principal principal, String id, String method, String path, Map<String, String> query, JsonNode body) {
         Context context;
-        synchronized (this) {
+        lock.lock();
+        try {
             context = require(id).context;
+        } finally {
+            lock.unlock();
         }
         if (context == null) {
             throw AetherException.conflict("Module '" + id + "' is not enabled");

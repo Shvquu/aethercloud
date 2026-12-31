@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Ensures that a single controller manages the network.
@@ -19,6 +20,8 @@ public final class LeaderElection implements AutoCloseable {
 
     private final Database database;
     private final String controllerId;
+    /** Not a monitor: on Java 21 a virtual thread that waits inside one keeps its carrier thread, and all of them could end up waiting. */
+    private final ReentrantLock lock = new ReentrantLock();
     private Connection session;
     private long epoch;
 
@@ -28,71 +31,91 @@ public final class LeaderElection implements AutoCloseable {
     }
 
     /** Tries to become leader. Returns true when this controller holds the lock afterwards. */
-    public synchronized boolean tryAcquire() {
-        if (session != null) {
-            return true;
-        }
-        Connection candidate = null;
+    public boolean tryAcquire() {
+        lock.lock();
         try {
-            candidate = database.openDedicated();
-            try (var lock = candidate.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
-                lock.setLong(1, LOCK_KEY);
-                try (var result = lock.executeQuery()) {
-                    result.next();
-                    if (!result.getBoolean(1)) {
-                        candidate.close();
-                        return false;
+            if (session != null) {
+                return true;
+            }
+            Connection candidate = null;
+            try {
+                candidate = database.openDedicated();
+                try (var lock = candidate.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
+                    lock.setLong(1, LOCK_KEY);
+                    try (var result = lock.executeQuery()) {
+                        result.next();
+                        if (!result.getBoolean(1)) {
+                            candidate.close();
+                            return false;
+                        }
                     }
                 }
-            }
-            // Starting from the time keeps terms increasing even after the database was restored from a backup.
-            try (var term = candidate.prepareStatement("""
-                INSERT INTO controller_leader (controller_id, epoch, acquired_at) VALUES (?, extract(epoch FROM now())::bigint, now())
-                ON CONFLICT (singleton) DO UPDATE
-                SET controller_id = excluded.controller_id, epoch = greatest(controller_leader.epoch + 1, excluded.epoch), acquired_at = now()
-                RETURNING epoch""")) {
-                term.setString(1, controllerId);
-                try (var result = term.executeQuery()) {
-                    result.next();
-                    epoch = result.getLong(1);
+                // Starting from the time keeps terms increasing even after the database was restored from a backup.
+                try (var term = candidate.prepareStatement("""
+                    INSERT INTO controller_leader (controller_id, epoch, acquired_at) VALUES (?, extract(epoch FROM now())::bigint, now())
+                    ON CONFLICT (singleton) DO UPDATE
+                    SET controller_id = excluded.controller_id, epoch = greatest(controller_leader.epoch + 1, excluded.epoch), acquired_at = now()
+                    RETURNING epoch""")) {
+                    term.setString(1, controllerId);
+                    try (var result = term.executeQuery()) {
+                        result.next();
+                        epoch = result.getLong(1);
+                    }
                 }
+                session = candidate;
+                LOG.info("Controller {} leads with epoch {}", controllerId, epoch);
+                return true;
+            } catch (SQLException e) {
+                LOG.warn("Leader election failed: {}", e.getMessage());
+                closeQuietly(candidate);
+                return false;
             }
-            session = candidate;
-            LOG.info("Controller {} leads with epoch {}", controllerId, epoch);
-            return true;
-        } catch (SQLException e) {
-            LOG.warn("Leader election failed: {}", e.getMessage());
-            closeQuietly(candidate);
-            return false;
+        } finally {
+            lock.unlock();
         }
     }
 
     /** Checks that the lock session is alive. A false result means another controller may lead already. */
-    public synchronized boolean isStillLeader() {
-        if (session == null) {
-            return false;
-        }
-        try (var check = session.prepareStatement("SELECT epoch FROM controller_leader")) {
-            try (var result = check.executeQuery()) {
-                if (result.next() && result.getLong(1) == epoch) {
-                    return true;
-                }
+    public boolean isStillLeader() {
+        lock.lock();
+        try {
+            if (session == null) {
+                return false;
             }
-        } catch (SQLException e) {
-            LOG.error("Lost the leadership session: {}", e.getMessage());
+            try (var check = session.prepareStatement("SELECT epoch FROM controller_leader")) {
+                try (var result = check.executeQuery()) {
+                    if (result.next() && result.getLong(1) == epoch) {
+                        return true;
+                    }
+                }
+            } catch (SQLException e) {
+                LOG.error("Lost the leadership session: {}", e.getMessage());
+            }
+            close();
+            return false;
+        } finally {
+            lock.unlock();
         }
-        close();
-        return false;
     }
 
-    public synchronized long epoch() {
-        return epoch;
+    public long epoch() {
+        lock.lock();
+        try {
+            return epoch;
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
-    public synchronized void close() {
-        closeQuietly(session);
-        session = null;
+    public void close() {
+        lock.lock();
+        try {
+            closeQuietly(session);
+            session = null;
+        } finally {
+            lock.unlock();
+        }
     }
 
     private static void closeQuietly(Connection connection) {

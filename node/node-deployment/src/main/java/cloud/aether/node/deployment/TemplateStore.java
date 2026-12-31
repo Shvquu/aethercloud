@@ -15,6 +15,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
 /** Local copies of template versions. Versions never change, so a cached archive stays valid. */
@@ -22,6 +25,8 @@ public final class TemplateStore {
     private static final Logger LOG = LoggerFactory.getLogger(TemplateStore.class);
     private static final int KEEP_VERSIONS = 5;
 
+    /** One per template, so that a slow download delays only the servers that need it. */
+    private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
     private final Path cache;
     private final Path localTemplates;
     private final Downloads downloads;
@@ -39,32 +44,38 @@ public final class TemplateStore {
     }
 
     /** A zip archive or, for node-local templates, a directory. */
-    public synchronized Path locate(TemplateLayer layer) {
+    public Path locate(TemplateLayer layer) {
         Ids.requireName("Template name", layer.name());
-        return switch (layer.storage()) {
-            case NODE_LOCAL -> {
-                var directory = localTemplates.resolve(layer.name());
-                if (!Files.isDirectory(directory)) {
-                    throw new AetherException(ErrorCode.NOT_FOUND, "Template '" + layer.name() + "' is node-local, but " + directory + " does not exist");
-                }
-                yield directory;
-            }
-            case CENTRAL, HTTP -> {
-                if (!layer.sha256().matches("[0-9a-f]{64}")) {
-                    throw AetherException.invalid("Template '" + layer.name() + "' has no valid checksum");
-                }
-                var archive = cache.resolve(layer.name()).resolve(layer.version() + "-" + layer.sha256().substring(0, 16) + ".zip");
-                if (!Files.isRegularFile(archive)) {
-                    if (layer.source() != null) {
-                        downloads.file(layer.source(), archive, "SHA-256", layer.sha256());
-                    } else {
-                        fetch(layer, archive);
+        var lock = locks.computeIfAbsent(layer.name(), name -> new ReentrantLock());
+        lock.lock();
+        try {
+            return switch (layer.storage()) {
+                case NODE_LOCAL -> {
+                    var directory = localTemplates.resolve(layer.name());
+                    if (!Files.isDirectory(directory)) {
+                        throw new AetherException(ErrorCode.NOT_FOUND, "Template '" + layer.name() + "' is node-local, but " + directory + " does not exist");
                     }
-                    prune(archive.getParent(), archive);
+                    yield directory;
                 }
-                yield archive;
-            }
-        };
+                case CENTRAL, HTTP -> {
+                    if (!layer.sha256().matches("[0-9a-f]{64}")) {
+                        throw AetherException.invalid("Template '" + layer.name() + "' has no valid checksum");
+                    }
+                    var archive = cache.resolve(layer.name()).resolve(layer.version() + "-" + layer.sha256().substring(0, 16) + ".zip");
+                    if (!Files.isRegularFile(archive)) {
+                        if (layer.source() != null) {
+                            downloads.file(layer.source(), archive, "SHA-256", layer.sha256());
+                        } else {
+                            fetch(layer, archive);
+                        }
+                        prune(archive.getParent(), archive);
+                    }
+                    yield archive;
+                }
+            };
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void fetch(TemplateLayer layer, Path target) {

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -28,6 +29,8 @@ public final class BackendDirectory {
     private final RootRepository roots;
     private final ClusterState state;
     private final NodeGateway nodes;
+    /** Not a monitor: on Java 21 a virtual thread that waits inside one keeps its carrier thread, and all of them could end up waiting. */
+    private final ReentrantLock lock = new ReentrantLock();
     private final Map<String, Backends.Snapshot> sent = new ConcurrentHashMap<>();
 
     public BackendDirectory(InstanceRepository instances, GroupRepository groups, RootRepository roots, ClusterState state, NodeGateway nodes) {
@@ -43,23 +46,28 @@ public final class BackendDirectory {
         sent.remove(nodeId);
     }
 
-    public synchronized void run() {
-        var all = instances.findAll();
-        var byId = roots.findAll().stream().collect(Collectors.toMap(Root::id, Function.identity()));
-        var specs = groups.findAll().stream().collect(Collectors.toMap(GroupSpec::name, Function.identity()));
-        var hosting = all.stream().filter(i -> i.state().isActive()).map(Instance::rootId).collect(Collectors.toSet());
-        for (var root : byId.values()) {
-            var nodeId = root.node().id();
-            if (!hosting.contains(root.id()) || !state.connectedNodes().contains(nodeId)) {
-                sent.remove(nodeId);
-                continue;
+    public void run() {
+        lock.lock();
+        try {
+            var all = instances.findAll();
+            var byId = roots.findAll().stream().collect(Collectors.toMap(Root::id, Function.identity()));
+            var specs = groups.findAll().stream().collect(Collectors.toMap(GroupSpec::name, Function.identity()));
+            var hosting = all.stream().filter(i -> i.state().isActive()).map(Instance::rootId).collect(Collectors.toSet());
+            for (var root : byId.values()) {
+                var nodeId = root.node().id();
+                if (!hosting.contains(root.id()) || !state.connectedNodes().contains(nodeId)) {
+                    sent.remove(nodeId);
+                    continue;
+                }
+                var previous = sent.get(nodeId);
+                var next = snapshot(previous == null ? 1 : previous.revision() + 1, root, all, byId, specs);
+                var message = previous == null ? next : Backends.diff(previous, next);
+                if (message != null && nodes.send(nodeId, message)) {
+                    sent.put(nodeId, next);
+                }
             }
-            var previous = sent.get(nodeId);
-            var next = snapshot(previous == null ? 1 : previous.revision() + 1, root, all, byId, specs);
-            var message = previous == null ? next : Backends.diff(previous, next);
-            if (message != null && nodes.send(nodeId, message)) {
-                sent.put(nodeId, next);
-            }
+        } finally {
+            lock.unlock();
         }
     }
 

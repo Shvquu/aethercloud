@@ -38,6 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 
 /** Runs the instances the controller assigns to this node, from provisioning to removal. */
@@ -62,6 +63,7 @@ final class InstanceManager {
     }
 
     private static final class Managed {
+        final ReentrantLock lock = new ReentrantLock();
         volatile StartInstance spec;
         final String token;
         final ConsoleFile console;
@@ -267,7 +269,8 @@ final class InstanceManager {
         var environment = Map.of(LinkMessages.ENV_ADDRESS, link.address(), LinkMessages.ENV_TOKEN_FILE, tokenFile.toString(),
             LinkMessages.ENV_INSTANCE, spec.instanceId(), LinkMessages.ENV_NAME, spec.name(), LinkMessages.ENV_GROUP, spec.group(),
             LinkMessages.ENV_NODE, nodeName);
-        synchronized (managed) {
+        managed.lock.lock();
+        try {
             managed.preparing = null;
             if (managed.stopRequested) {
                 throw AetherException.conflict("stopped");
@@ -275,6 +278,8 @@ final class InstanceManager {
             managed.process = ServerProcess.launch(new ServerProcess.Launch(command, directory, managed.console.path(), environment));
             LOG.info("Started {} on port {} (process {})", spec.name(), spec.port(), managed.process.pid());
             transition(managed, InstanceState.STARTING);
+        } finally {
+            managed.lock.unlock();
         }
         managed.process.onExit().thenAcceptAsync(exit -> ended(managed, exit), workers);
         follow(managed, Duration.ofSeconds(spec.startupTimeoutSeconds()));
@@ -337,10 +342,13 @@ final class InstanceManager {
     void ready(String instanceId) {
         var managed = instances.get(instanceId);
         if (managed != null) {
-            synchronized (managed) {
+            managed.lock.lock();
+            try {
                 if (managed.state == InstanceState.STARTING) {
                     transition(managed, InstanceState.RUNNING);
                 }
+            } finally {
+                managed.lock.unlock();
             }
         }
     }
@@ -371,15 +379,19 @@ final class InstanceManager {
         } catch (IOException e) {
             LOG.warn("Cannot clean up after {}: {}", managed.spec.name(), e.toString());
         }
-        synchronized (managed) {
+        managed.lock.lock();
+        try {
             managed.state = state;
             instances.remove(managed.spec.instanceId(), managed);
             announce(managed, exitCode, message);
+        } finally {
+            managed.lock.unlock();
         }
     }
 
     private void transition(Managed managed, InstanceState state) {
-        synchronized (managed) {
+        managed.lock.lock();
+        try {
             managed.state = state;
             var process = managed.process;
             try {
@@ -389,6 +401,8 @@ final class InstanceManager {
                 LOG.error("Cannot save the record of {}; it could not be adopted after an agent restart", managed.spec.name(), e);
             }
             announce(managed, null, null);
+        } finally {
+            managed.lock.unlock();
         }
     }
 
@@ -408,7 +422,8 @@ final class InstanceManager {
             return;
         }
         boolean first;
-        synchronized (managed) {
+        managed.lock.lock();
+        try {
             first = !managed.stopRequested;
             managed.stopRequested = true;
             if (managed.process == null) {
@@ -421,6 +436,8 @@ final class InstanceManager {
             if (first) {
                 transition(managed, InstanceState.STOPPING);
             }
+        } finally {
+            managed.lock.unlock();
         }
         if (force) {
             managed.process.kill();
@@ -601,10 +618,13 @@ final class InstanceManager {
         var known = new HashMap<String, InstanceState>();
         sent.forEach(r -> known.put(r.instanceId(), r.state()));
         for (var managed : instances.values()) {
-            synchronized (managed) {
+            managed.lock.lock();
+            try {
                 if (managed.state.isActive() && known.get(managed.spec.instanceId()) != managed.state) {
                     output.state(new NodeMessages.InstanceStateChanged(managed.spec.instanceId(), managed.state, null, null, null, Instant.now()));
                 }
+            } finally {
+                managed.lock.unlock();
             }
         }
     }
