@@ -161,6 +161,8 @@ public final class NodeAgent implements AutoCloseable {
                 .onRequest(NodeMessages.StartInstance.class, (c, m) -> run(() -> instances.start(m)))
                 .onRequest(NodeMessages.StopInstance.class, (c, m) -> run(() -> instances.stop(m.instanceId(), m.force(), m.reason())))
                 .onRequest(NodeMessages.DeleteInstance.class, (c, m) -> run(() -> instances.delete(m.instanceId())))
+                .onRequest(NodeMessages.KeepFiles.class, (c, m) -> run(() -> instances.keepFiles(m.instanceId())))
+                .onRequest(NodeMessages.SetFilesAside.class, (c, m) -> run(() -> instances.setFilesAside(m.instanceId(), m.name())))
                 .onRequest(NodeMessages.ConsoleCommand.class, (c, m) -> run(() -> instances.command(m.instanceId(), m.command())))
                 .onRequest(NodeMessages.FetchLogs.class, (c, m) -> new LogLines(m.instanceId(), instances.logs(m.instanceId(), m.lines())))
                 .onRequest(NodeMessages.WatchOutput.class, (c, m) -> run(() -> instances.watch(m.instanceId(), m.enabled())))

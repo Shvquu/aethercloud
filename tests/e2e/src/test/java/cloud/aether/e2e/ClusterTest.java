@@ -1,9 +1,11 @@
 package cloud.aether.e2e;
 
 import cloud.aether.api.model.CreateInstanceRequest;
+import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.NodeStatus;
+import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.Instance;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -208,6 +210,62 @@ class ClusterTest {
         var files = cluster.nodeDirectory("eu").resolve("instances").resolve(server.id());
         assertThat(files.resolve("server.properties")).hasContent("server-port=" + server.port() + "\nmotd=Hi ${unknown}\n");
         assertThat(files.resolve("config/paper-global.yml")).content().contains(cluster.core.settings().forwardingSecret());
+    }
+
+    private void setPersistent(boolean persistent) {
+        var tree = (tools.jackson.databind.node.ObjectNode) Json.tree(cluster.core.groups().get(InstanceKind.SERVER, "Survival"));
+        cluster.core.groups().update(InstanceKind.SERVER, "Survival", Json.read(tree.put("persistent", persistent).toString(), GroupSpec.class), true);
+    }
+
+    private void restart(Instance server) throws InterruptedException {
+        var before = cluster.members("Survival").getFirst().startedAt();
+        cluster.core.instances().restart(server);
+        cluster.await(() -> !before.equals(cluster.members("Survival").getFirst().startedAt()));
+        cluster.awaitRunning("Survival", 1);
+    }
+
+    @Test
+    void switchesPersistenceWhileServersRun() throws Exception {
+        cluster.addNode("eu");
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Survival\",\"minecraftVersion\":\"26.3\",\"minServers\":1," + SMALL + "}");
+        var server = cluster.awaitRunning("Survival", 1).getFirst();
+        var world = cluster.nodeDirectory("eu").resolve("instances/" + server.id() + "/world.dat");
+        var discarded = cluster.nodeDirectory("eu").resolve("discarded");
+        Files.writeString(world, "temporary");
+        restart(server);
+        assertThat(world).as("not persistent yet").doesNotExist();
+
+        Files.writeString(world, "first");
+        setPersistent(true);
+        // The agent remembers it, also when it was restarted in between.
+        cluster.stopNode("eu");
+        cluster.startNode("eu");
+        restart(server);
+        assertThat(world).hasContent("first");
+        restart(server);
+        assertThat(world).hasContent("first");
+
+        setPersistent(false);
+        assertThat(world).as("files stay until the next start").hasContent("first");
+        restart(server);
+        assertThat(world).doesNotExist();
+        var kept = discarded.resolve("Survival-1-" + server.id());
+        assertThat(kept.resolve("world.dat")).hasContent("first");
+
+        // A second time, the first copy is still there.
+        Files.writeString(world, "second");
+        setPersistent(true);
+        restart(server);
+        setPersistent(false);
+        restart(server);
+        assertThat(kept.resolve("world.dat")).hasContent("first");
+        try (var copies = Files.list(discarded)) {
+            assertThat(copies.filter(c -> !c.equals(kept))).singleElement().satisfies(c -> assertThat(c.resolve("world.dat")).hasContent("second"));
+        }
+        restart(server);
+        try (var copies = Files.list(discarded)) {
+            assertThat(copies).as("servers that are not persistent leave nothing behind").hasSize(2);
+        }
     }
 
     @Test

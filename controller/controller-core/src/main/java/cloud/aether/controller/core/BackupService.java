@@ -218,7 +218,9 @@ public final class BackupService {
     }
 
     private void requireRestorable(BackupView backup, Instance target) {
-        if (!target.persistent()) {
+        var group = groups.find(target.group());
+        // An instance stays persistent until its next start when its group no longer is.
+        if (!target.persistent() || group.isPresent() && !group.get().persistent()) {
             throw AetherException.conflict(target.name() + " is not persistent, so its files would be reset at the next start");
         }
         if (target.kind() != backup.kind()) {
@@ -227,7 +229,6 @@ public final class BackupService {
         if (target.state().isActive() || target.desired() != Desired.STOPPED) {
             throw AetherException.conflict("Stop " + target.name() + " first: its files can only be replaced while it does not run");
         }
-        var group = groups.find(target.group());
         if (group.isPresent() && !group.get().type().isProxy() && isNewer(backup.version(), group.get().minecraftVersion())) {
             throw AetherException.conflict("The backup is from Minecraft " + backup.version() + ", and the group " + target.group() + " runs "
                 + group.get().minecraftVersion() + ". Minecraft cannot open worlds of a newer version");

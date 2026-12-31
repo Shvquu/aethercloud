@@ -2,10 +2,12 @@ package cloud.aether.e2e;
 
 import cloud.aether.api.model.BackupView;
 import cloud.aether.api.model.CreateInstanceRequest;
+import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.NodeStatus;
 import cloud.aether.api.model.RestoreBackupRequest;
+import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.Instance;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -240,5 +243,30 @@ class BackupTest {
         assertThat(finished(backup).error()).contains("damaged");
         assertThat(files(server).resolve("world.dat")).hasContent("current");
         assertThat(cluster.core.backups().list(server)).as("no copy of the current files, because nothing was replaced").hasSize(1);
+    }
+
+    @Test
+    void aServerThatIsNoLongerPersistentDoesNotLoseFilesToARunningBackup() throws Exception {
+        stopServer(server);
+        var world = new byte[120_000_000];
+        new Random(1).nextBytes(world);
+        Files.write(files(server).resolve("region.mca"), world);
+        var group = cluster.core.groups().get(InstanceKind.SERVER, "Survival");
+        var changed = Json.write(group).replace("\"persistent\":true", "\"persistent\":false");
+        cluster.core.groups().update(InstanceKind.SERVER, "Survival", Json.read(changed, GroupSpec.class), true);
+
+        var backup = cluster.core.backups().create(current(server), null);
+        cluster.core.instances().start(current(server));
+        cluster.await(() -> current(server).state() == InstanceState.RUNNING);
+
+        assertThat(files(server).resolve("region.mca")).doesNotExist();
+        assertThat(cluster.nodeDirectory("eu").resolve("discarded/Survival-1-" + server.id() + "/region.mca")).hasBinaryContent(world);
+        // Whoever was first: the backup is complete, or it says why there is none.
+        var result = finished(backup);
+        if (result.state() == BackupView.State.READY) {
+            assertThat(result.dataBytes()).isGreaterThan(world.length);
+        } else {
+            assertThat(result.error()).contains("no longer persistent");
+        }
     }
 }

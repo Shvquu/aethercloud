@@ -100,7 +100,7 @@ final class BackupManager implements AutoCloseable {
         this.output = output;
         this.restoring = config.data().resolve("restoring");
         this.paused = config.data().resolve("saving-paused");
-        instances.beforeRemoval(id -> cancel(id, "The server was deleted"));
+        instances.beforeRemoval(id -> cancel(id, "The server was deleted or is no longer persistent"));
     }
 
     private Path archive(String instanceId, String backupId) {

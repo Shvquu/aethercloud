@@ -78,7 +78,23 @@ test("runs a group from its creation to its end", async ({ page }) => {
   await page.getByLabel("Most instances").fill("3");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Arena was saved")).toBeVisible();
+
+  // Its files can be kept from now on, and be given up again after a confirmation.
+  const keep = page.getByRole("switch", { name: "Keep files between starts" });
+  await page.reload();
+  await keep.click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Arena was saved")).toBeVisible();
   await page.goto("/groups/");
+  await expect(row(page, "Arena")).toContainText("Persistent");
+  await page.goto("/groups/edit/?name=Arena&kind=SERVER");
+  await keep.click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toContainText("fresh files");
+  await page.getByRole("button", { name: "Save and start fresh" }).click();
+  await expect(page.getByText("Arena was saved")).toBeVisible();
+  await page.goto("/groups/");
+  await expect(row(page, "Arena")).not.toContainText("Persistent");
   await page.getByRole("button", { name: "Actions for Arena" }).click();
   await page.getByRole("menuitem", { name: "Scale" }).click();
   await page.getByRole("switch").click();
@@ -155,6 +171,15 @@ test("backs up a persistent server and restores it", async ({ page }) => {
     await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click();
     await expect(row.getByText(/^Restored/)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("row").filter({ hasText: "Before a restore" }).getByText("Ready")).toBeVisible();
+
+    // A group that is no longer persistent has no schedule either.
+    await page.goto("/groups/edit/?name=World&kind=SERVER");
+    await page.getByRole("switch", { name: "Keep files between starts" }).click();
+    await expect(page.getByLabel("Make one every (h)")).toBeHidden();
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save and start fresh" }).click();
+    await expect(page.getByText("World was saved")).toBeVisible();
+    expect(await (await page.request.get("/api/v1/groups/World")).json()).toMatchObject({ persistent: false, backup: { intervalHours: 0 } });
   } finally {
     await page.request.delete("/api/v1/groups/World?force=true", { headers: { "X-Aether-Client": "test" } });
   }

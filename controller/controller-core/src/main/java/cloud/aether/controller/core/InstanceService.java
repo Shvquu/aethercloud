@@ -26,8 +26,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.UnaryOperator;
@@ -208,6 +211,45 @@ public final class InstanceService {
         var group = groups.find(instance.group());
         send(instance, new NodeMessages.InstanceMetadata(instance.id(), isInMaintenance(instance, group), group.map(GroupSpec::variables).orElse(java.util.Map.of())), Void.class)
             .exceptionally(e -> null);
+    }
+
+    void reconcileSoon() {
+        wakeUp.run();
+    }
+
+    /**
+     * Makes running instances persistent. The {@link Reconciler} does the same for those that cannot be asked now.
+     *
+     * @throws AetherException if an agent is too old to keep files of a server that runs
+     */
+    void keepFiles(List<Instance> members) {
+        var requests = new LinkedHashMap<Instance, CompletableFuture<Void>>();
+        members.stream().filter(i -> !i.persistent() && i.state().isActive() && (i.isWanted() || i.desired() == Desired.STOPPED))
+            .forEach(i -> requests.put(i, requestKeepFiles(i)));
+        var outdated = new TreeSet<String>();
+        requests.forEach((instance, request) -> {
+            try {
+                request.join();
+                filesAreKept(instance);
+            } catch (RuntimeException e) {
+                if (AetherException.unwrap(e) instanceof AetherException known && known.code() == ErrorCode.UNSUPPORTED) {
+                    outdated.add(view.requireRoot(instance.rootId()).name());
+                }
+            }
+        });
+        if (!outdated.isEmpty()) {
+            throw AetherException.conflict("The node agent on " + String.join(", ", outdated) + " is too old to keep the files of servers that already "
+                + "run. Upgrade it first, or stop these servers");
+        }
+    }
+
+    /** Asks the node to keep the files of a running instance. {@link #filesAreKept} has to follow when it has agreed. */
+    CompletableFuture<Void> requestKeepFiles(Instance instance) {
+        return send(instance, new NodeMessages.KeepFiles(instance.id()), Void.class);
+    }
+
+    void filesAreKept(Instance instance) {
+        mutate(instance.id(), i -> Objects.equals(i.rootId(), instance.rootId()) ? i.withPersistence(true, true) : i);
     }
 
     static boolean isInMaintenance(Instance instance, Optional<GroupSpec> group) {

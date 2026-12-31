@@ -30,6 +30,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -74,6 +76,8 @@ final class InstanceManager {
         volatile InstanceState state;
         volatile ServerProcess process;
         volatile boolean stopRequested;
+        /** Guarded by {@code lock}: it is decided whether the directory stays, so that can no longer change. */
+        boolean cleanedUp;
         volatile boolean watched;
         /** Guards {@code following} together with the position in the console. */
         final ReentrantLock reading = new ReentrantLock();
@@ -422,10 +426,18 @@ final class InstanceManager {
 
     /** Cleans up before the end is announced, because the controller may answer with a new start at once. */
     private void finish(Managed managed, InstanceState state, Integer exitCode, String message) {
+        boolean keep;
+        managed.lock.lock();
+        try {
+            managed.cleanedUp = true;
+            keep = managed.spec.persistent();
+        } finally {
+            managed.lock.unlock();
+        }
         try {
             Files.deleteIfExists(InstanceRecord.file(paths.records(), managed.spec.instanceId()));
             Files.deleteIfExists(paths.tokens().resolve(managed.spec.instanceId()));
-            if (!managed.spec.persistent()) {
+            if (!keep) {
                 SafePaths.deleteTree(directory(managed.spec.instanceId()));
             }
         } catch (IOException e) {
@@ -445,10 +457,8 @@ final class InstanceManager {
         managed.lock.lock();
         try {
             managed.state = state;
-            var process = managed.process;
             try {
-                new InstanceRecord(managed.spec, managed.token, state, process == null ? 0 : process.pid(), process == null ? null : process.startedAt())
-                    .save(paths.records());
+                save(managed);
             } catch (IOException e) {
                 LOG.error("Cannot save the record of {}; it could not be adopted after an agent restart", managed.spec.name(), e);
             }
@@ -456,6 +466,12 @@ final class InstanceManager {
         } finally {
             managed.lock.unlock();
         }
+    }
+
+    private void save(Managed managed) throws IOException {
+        var process = managed.process;
+        new InstanceRecord(managed.spec, managed.token, managed.state, process == null ? 0 : process.pid(), process == null ? null : process.startedAt())
+            .save(paths.records());
     }
 
     private void announce(Managed managed, Integer exitCode, String message) {
@@ -572,22 +588,66 @@ final class InstanceManager {
     void discard(String instanceId) {
         var managed = instances.get(instanceId);
         if (managed != null && managed.spec.persistent()) {
-            var target = paths.discarded().resolve(managed.spec.name() + "-" + instanceId);
             stopAndWait(instanceId);
-            beforeRemoval.accept(instanceId);
-            var lock = files(instanceId);
-            lock.lock();
-            try {
-                Files.createDirectories(paths.discarded());
-                Files.move(directory(instanceId), target);
-                LOG.warn("The controller does not know {}. It was stopped, and its files are kept in {}", managed.spec.name(), target);
-            } catch (IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            } finally {
-                lock.unlock();
-            }
+            var target = moveToDiscarded(instanceId, managed.spec.name());
+            LOG.warn("The controller does not know {}. It was stopped, and its files are kept in {}", managed.spec.name(), target);
         }
         delete(instanceId);
+    }
+
+    /** The instance has become persistent while it runs. When this returns, its directory stays, also if the agent restarts before it ends. */
+    void keepFiles(String instanceId) {
+        var managed = require(instanceId);
+        managed.lock.lock();
+        try {
+            if (managed.cleanedUp) {
+                throw AetherException.conflict(managed.spec.name() + " has just ended");
+            }
+            if (!managed.spec.persistent()) {
+                var before = managed.spec;
+                managed.spec = before.keepingFiles();
+                try {
+                    save(managed);
+                } catch (IOException e) {
+                    managed.spec = before;
+                    throw e;
+                }
+                LOG.info("{} keeps its files from now on", managed.spec.name());
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            managed.lock.unlock();
+        }
+    }
+
+    /** The instance is no longer persistent. Its files may be the only copy of a world, so they are moved away instead of being deleted. */
+    void setFilesAside(String instanceId, String name) {
+        if (instances.containsKey(instanceId)) {
+            throw AetherException.conflict(name + " has not ended yet");
+        }
+        if (Files.isDirectory(directory(instanceId))) {
+            LOG.warn("{} is no longer persistent and starts with fresh files. The previous ones are kept in {}", name, moveToDiscarded(instanceId, name));
+        }
+    }
+
+    private Path moveToDiscarded(String instanceId, String name) {
+        beforeRemoval.accept(instanceId);
+        var lock = files(instanceId);
+        lock.lock();
+        try {
+            Files.createDirectories(paths.discarded());
+            var target = SafePaths.resolve(paths.discarded(), name + "-" + instanceId);
+            if (Files.exists(target)) {
+                target = target.resolveSibling(target.getFileName() + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
+            }
+            Files.move(directory(instanceId), target);
+            return target;
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        } finally {
+            lock.unlock();
+        }
     }
 
     private void stopAndWait(String instanceId) {

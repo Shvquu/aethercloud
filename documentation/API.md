@@ -153,7 +153,7 @@ Server groups and proxy groups have the same endpoints and the same [definition]
 | `GET /groups`, `GET /proxy-groups` | All definitions | `groups.read` |
 | `POST /groups`, `POST /proxy-groups` | Creates one. Only `name` and, for servers, `minecraftVersion` are required | `groups.write` |
 | `GET /groups/{name}`, `GET /proxy-groups/{name}` | One definition | `groups.read` |
-| `PUT /groups/{name}`, `PUT /proxy-groups/{name}` | Replaces the definition. Fields left out get their defaults. Running servers use it after their next start | `groups.write` |
+| `PUT /groups/{name}`, `PUT /proxy-groups/{name}` | Replaces the definition. Fields left out get their defaults. Running servers use it after their next start. If servers have files and the group is no longer `persistent`, `?setFilesAside=true` has to [confirm that](NODE.md#persistent-servers) | `groups.write` |
 | `DELETE /groups/{name}`, `DELETE /proxy-groups/{name}` | An empty group; with `?force=true` also its servers and their files | `groups.write` |
 | `POST /groups/{name}/maintenance`, `POST /proxy-groups/{name}/maintenance` | Closes the group for players; `{"enabled": false}` opens it | `groups.write` |
 | `POST /groups/{name}/scale`, `POST /proxy-groups/{name}/scale` | `{"count": 5}` sets the number, `{"count": null}` returns to automatic | `groups.write` |

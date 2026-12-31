@@ -83,7 +83,8 @@ abstract class GroupCommands {
     }
 
     @Command(description = "Create or replace a group from a YAML or JSON file ('-' reads standard input)")
-    public void apply(@Parameters(paramLabel = "FILE") Path file) throws IOException {
+    public void apply(@Parameters(paramLabel = "FILE") Path file,
+                      @Option(names = "--set-files-aside", description = "Allow a group to stop being persistent: at their next start, its servers begin with fresh files, and the previous ones are moved to 'discarded' on their root") boolean setFilesAside) throws IOException {
         var text = file.toString().equals("-") ? new String(System.in.readAllBytes(), StandardCharsets.UTF_8) : Files.readString(file);
         GroupSpec spec;
         try {
@@ -95,7 +96,7 @@ abstract class GroupCommands {
             throw new CliException(CliException.USAGE, file + " does not contain a name");
         }
         boolean exists = cli.await(api().list()).stream().anyMatch(g -> g.name().equals(spec.name()));
-        var saved = cli.await(exists ? api().update(spec) : api().create(spec));
+        var saved = cli.await(exists ? api().update(spec, setFilesAside) : api().create(spec));
         cli.out.result(saved, () -> cli.out.success((exists ? "Updated" : "Created") + " group " + saved.name()));
     }
 

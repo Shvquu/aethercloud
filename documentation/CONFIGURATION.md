@@ -173,7 +173,7 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `routing.fallback-groups` | `[]` | Where players go when their server stops. Empty: the initial groups |
 | `templates` | `[]` | Names; files of later ones win |
 | `auto-start` | `true` | `false`: `min-servers` are created but not started |
-| `persistent` | `false` | Servers keep their files and stay on their root. Scaling is not possible then |
+| `persistent` | `false` | Servers keep their files and stay on their root. Scaling is not possible then. [Can be changed](NODE.md#persistent-servers) while servers exist |
 | `backup.interval-hours` | `0` | Hours between automatic [backups](NODE.md#backups-of-persistent-servers) of persistent servers, at most 744; 0 for none |
 | `backup.time` | `04:00` | Time of day from which the hours are counted, in the time zone of the controller |
 | `backup.keep` | `7` | Backups of each server to keep, besides those made by hand |

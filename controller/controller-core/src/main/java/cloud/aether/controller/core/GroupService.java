@@ -51,18 +51,37 @@ public final class GroupService {
         return spec;
     }
 
-    /** Replaces the definition. Running instances keep their settings until they restart; routing and maintenance apply at once. */
     public GroupSpec update(InstanceKind kind, String name, GroupSpec spec) {
+        return update(kind, name, spec, false);
+    }
+
+    /**
+     * Replaces the definition. Running instances keep their settings until they restart; routing and maintenance apply at once. Instances of a
+     * group that becomes persistent keep the files they have now.
+     *
+     * @param setFilesAside confirms that the instances of a group that is no longer persistent start with fresh files from their next start
+     */
+    public GroupSpec update(InstanceKind kind, String name, GroupSpec spec, boolean setFilesAside) {
         var current = get(kind, name);
         if (!current.name().equals(spec.name())) {
             throw AetherException.invalid("A group cannot be renamed");
         }
         check(kind, spec);
-        if (current.persistent() != spec.persistent() && !instances.findByGroup(current.name()).isEmpty()) {
-            throw AetherException.conflict("persistent can only be changed while the group has no instances");
+        if (current.persistent() && !spec.persistent() && !setFilesAside) {
+            long affected = instances.findByGroup(current.name()).stream().filter(i -> i.persistent() && i.rootId() != null).count();
+            if (affected > 0) {
+                throw AetherException.conflict("'" + name + "' would no longer be persistent, and " + affected + " of its instances may have files. At "
+                    + "their next start those are moved to 'discarded' on their root, and the instances begin with fresh ones. Confirm this with "
+                    + "setFilesAside=true (aether group apply --set-files-aside), or keep persistent: true");
+            }
+        }
+        if (!current.persistent() && spec.persistent()) {
+            // Before the change is saved: once it is, nobody expects a stop to delete these files.
+            service.keepFiles(instances.findByGroup(current.name()));
         }
         groups.update(spec);
         changed(spec.name());
+        service.reconcileSoon();
         if (current.maintenance() != spec.maintenance() || !current.variables().equals(spec.variables())) {
             instances.findByGroup(spec.name()).stream().filter(i -> i.state().isActive()).forEach(service::pushMetadata);
         }

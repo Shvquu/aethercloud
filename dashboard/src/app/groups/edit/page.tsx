@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useAction } from "@/components/actions";
+import { useAction, useConfirm } from "@/components/actions";
 import { Loaded, Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/card";
@@ -51,6 +51,7 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
   const { can } = useSession();
   const router = useRouter();
   const { run, pending } = useAction();
+  const [dialog, confirm] = useConfirm();
   const [draft, setDraft] = useState<Draft>(initial);
   const version = useResource<SystemVersion>("/system/version");
   const roots = useResource<Root[]>(can("roots.read") ? "/roots" : undefined);
@@ -67,23 +68,40 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
   const backup = (change: NonNullable<Draft["backup"]>) => setDraft((d) => ({ ...d, backup: { ...d.backup, ...change } }));
   const limits = (change: Draft["resources"]) => setDraft((d) => ({ ...d, resources: { ...d.resources, ...change } }));
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async (setFilesAside: boolean) => {
+    // Only persistent groups can have scheduled backups.
+    const group = draft.persistent ? draft : { ...draft, backup: { ...draft.backup, intervalHours: 0 } };
     const done = await run(async () => {
       if (existing) {
-        await api.put(path(collection, existing.name), draft);
+        await api.put(path(collection, existing.name), group, setFilesAside ? { setFilesAside } : {});
       } else {
-        await api.post(`/${collection}`, draft);
+        await api.post(`/${collection}`, group);
       }
       resources.invalidate([`/${collection}`]);
     }, `${draft.name} was ${existing ? "saved" : "created"}`);
     if (done && !existing) {
       router.push("/groups/");
     }
+    return done;
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (existing?.persistent && !draft.persistent) {
+      confirm({
+        title: `Stop keeping the files of ${existing.name}?`,
+        text: "Instances of this group begin with fresh files at their next start, also after a crash. Until then nothing changes. Their worlds and other files are not deleted: they are moved to the directory “discarded” on the root. Scheduled backups end, and existing ones stay.",
+        action: "Save and start fresh",
+        confirm: () => save(true),
+      });
+    } else {
+      void save(false);
+    }
   };
 
   return (
     <form onSubmit={submit}>
+      {dialog}
       <fieldset disabled={!editable} className="space-y-4">
         <Section title="General">
           <Field label="Name" hint={`Instances are called ${draft.name || "Name"}-1, ${draft.name || "Name"}-2 and so on.`}>
@@ -150,7 +168,11 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
 
         <Section title="Content" description="Templates are copied in this order, later ones win.">
           <Field label="Templates" hint={templates.data ? `Available: ${templates.data.map((t) => t.name).join(", ") || "none yet"}` : undefined}>{(id) => <ListInput id={id} value={draft.templates ?? []} onChange={(value) => set({ templates: value })} />}</Field>
-          <Switch label="Keep files between starts" hint="For worlds that must last. The instances then stay on their root." checked={draft.persistent ?? false} onChange={(persistent) => set({ persistent })} disabled={!editable} />
+          <Switch label="Keep files between starts" hint={existing && !existing.persistent && draft.persistent
+            ? "Instances keep the files they have now, and stay on their root."
+            : existing?.persistent && !draft.persistent
+              ? "Instances begin with fresh files at their next start. The previous ones are moved to “discarded” on the root."
+              : "For worlds that must last. The instances then stay on their root."} checked={draft.persistent ?? false} onChange={(persistent) => set({ persistent })} disabled={!editable} />
           <Switch label="Start instances right after they are created" checked={draft.autoStart ?? true} onChange={(autoStart) => set({ autoStart })} disabled={!editable} />
           <Field label="Properties" hint={proxy ? "Settings for velocity.toml, one name=value per line." : "Settings for server.properties, one name=value per line."}>{(id) => <PairsInput id={id} value={draft.properties ?? {}} onChange={(properties) => set({ properties })} />}</Field>
           <Field label="Variables" hint="Replace ${name} in template files.">{(id) => <PairsInput id={id} value={draft.variables ?? {}} onChange={(variables) => set({ variables })} />}</Field>
@@ -159,7 +181,7 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
           </Field>
         </Section>
 
-        {(draft.persistent || !!draft.backup?.intervalHours) && (
+        {draft.persistent && (
           <Section title="Backups" description="Copies of all files, made while the instances run. They stay on the root unless its node uses a directory on another machine.">
             <Field label="Make one every (h)" hint="24 for daily ones. 0 for none.">{(id) => <NumberInput id={id} min={0} max={744} value={draft.backup?.intervalHours ?? 0} onChange={(intervalHours) => backup({ intervalHours: intervalHours ?? 0 })} />}</Field>
             <Field label="Counted from" hint="Time of day where the controller runs.">{(id) => <Input id={id} type="time" value={draft.backup?.time ?? "04:00"} onChange={(e) => backup({ time: e.target.value || undefined })} />}</Field>

@@ -249,6 +249,8 @@ class BackupServiceTest {
         var group = core.groups().get(InstanceKind.SERVER, "Survival");
         core.groups().update(InstanceKind.SERVER, "Survival", Json.read(Json.write(group).replace("1.21.11", "1.21.8"), GroupSpec.class));
         assertThatThrownBy(() -> core.backups().restore(backup.id(), request)).hasMessageContaining("newer version");
+        core.groups().update(InstanceKind.SERVER, "Survival", Json.read(Json.write(group).replace("\"persistent\":true", "\"persistent\":false"), GroupSpec.class), true);
+        assertThatThrownBy(() -> core.backups().restore(backup.id(), request)).as("the next start would move the restored files away").hasMessageContaining("not persistent");
         core.groups().update(InstanceKind.SERVER, "Survival", group);
 
         nodes.refused.put(NodeMessages.RestoreBackup.class, new AetherException(ErrorCode.NODE_UNAVAILABLE, "The node is shutting down"));

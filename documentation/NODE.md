@@ -55,7 +55,7 @@ of its console are kept in a crash report.
 | `software` | Downloaded jars, checked by their SHA-256 |
 | `templates` | Your templates with the storage `NODE_LOCAL` |
 | `backups` | [Backups of persistent servers](#backups-of-persistent-servers), unless `backups-directory` names another place |
-| `discarded` | Files of persistent servers that the controller did not know, see [recovery](INSTALLATION.md#backup-and-recovery). Delete them when you are sure |
+| `discarded` | Files of persistent servers that the controller did not know, see [recovery](INSTALLATION.md#backup-and-recovery), and of servers that are [no longer persistent](#persistent-servers). AETHER never deletes them. Do it yourself when you are sure |
 | `identity.json` | Who this node is, with its private key. A copy of it on another machine is not a second node but a conflict |
 
 All servers of a root run as the user `aether-node`. A plugin on one of them can read the files of the others and of the agent, so
@@ -110,6 +110,17 @@ The agent looks for Java in
 Servers of a group with `persistent: true` keep their files and stay on their root, for example for a survival world. They are stopped and
 started, but never scaled, moved or replaced by themselves, because that would mean an empty world. If their root fails, they wait for it.
 [Back them up](#backups-of-persistent-servers).
+
+`persistent` can be changed at any time, in the dashboard with *Keep files between starts* or in the file of the group:
+
+- **On**: servers keep the files they have now, also those that are running. Automatic scaling and a fixed number of servers have to be off.
+- **Off**: nothing changes until a server starts the next time, also after a crash. Its files are then moved to `discarded/<name>-<id>` on
+  its root, and it begins with fresh ones, possibly on another root. Until then you can switch back without any effect. Because the world is
+  gone for players, the change has to be confirmed: in the dashboard, with `aether group apply FILE --set-files-aside`, or with
+  `?setFilesAside=true` in the API. Scheduled backups end with it: the dashboard does that by itself, in a file set `backup.interval-hours` to 0. Existing backups stay.
+
+To bring a world back, switch the group on again, stop the server, copy the files from `discarded` into `instances/<id>` with the owner
+`aether-node`, and start it. Agents of version 1.0 cannot do this for servers that are running: [upgrade](INSTALLATION.md#upgrades) them first.
 
 ## Backups of persistent servers
 
