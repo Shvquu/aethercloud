@@ -198,15 +198,21 @@ class EventSocket extends TextWebSocketHandler implements HandshakeInterceptor {
         var instance = core.instanceRepository().find(String.valueOf(command.instance()))
             .orElseThrow(() -> AetherException.notFound("Instance", String.valueOf(command.instance())));
         closeQuietly(client.consoles.remove(instance.id()));
-        if (command.enabled() == null || command.enabled()) {
+        boolean enabled = command.enabled() == null || command.enabled();
+        Runnable answer = () -> client.send(Map.of("type", "console", "instanceId", instance.id(), "enabled", enabled));
+        if (enabled) {
             if (client.consoles.size() >= MAX_CONSOLES) {
                 throw AetherException.conflict("At most " + MAX_CONSOLES + " consoles per connection");
             }
-            client.consoles.put(instance.id(), core.consoles().watch(instance, lines -> client.send(new CloudEvent(Ids.next("evt"), EventTypes.CONSOLE_LINES,
+            var watch = core.consoles().watch(instance, lines -> client.send(new CloudEvent(Ids.next("evt"), EventTypes.CONSOLE_LINES,
                 Instant.now(), Permissions.INSTANCES_CONSOLE, Json.tree(Map.of("instanceId", instance.id(), "name", instance.name(),
-                "kind", instance.kind() == InstanceKind.PROXY ? "PROXY" : "SERVER", "lines", lines))))));
+                "kind", instance.kind() == InstanceKind.PROXY ? "PROXY" : "SERVER", "lines", lines)))));
+            client.consoles.put(instance.id(), watch);
+            // Clients load the log after this answer, so it has to wait until the node sends everything that is not in there.
+            watch.started().thenRun(answer);
+        } else {
+            answer.run();
         }
-        client.send(Map.of("type", "console", "instanceId", instance.id(), "enabled", command.enabled() == null || command.enabled()));
     }
 
     private void broadcast(CloudEvent event) {

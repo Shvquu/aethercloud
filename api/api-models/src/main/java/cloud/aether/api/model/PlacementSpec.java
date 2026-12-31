@@ -9,7 +9,7 @@ import java.util.List;
  * @param rootGroups roots in at least one of these root groups
  * @param regions    roots in one of these regions
  * @param tags       roots that carry all of these tags
- * @param spread     prefer roots that run fewer instances of the same group
+ * @param spread     prefer roots that run fewer instances of the same group; for proxies this comes before everything else
  */
 public record PlacementSpec(List<String> roots, List<String> excludeRoots, List<String> rootGroups, List<String> regions,
                             List<String> tags, Boolean spread) {
