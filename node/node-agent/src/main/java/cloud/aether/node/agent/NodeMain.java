@@ -112,7 +112,9 @@ public final class NodeMain implements Runnable {
 
         @Override
         public Integer call() throws Exception {
-            var screens = new ConsoleScreens(main.load().screens());
+            // First, because it says where to log.
+            var config = main.load();
+            var screens = new ConsoleScreens(config.screens());
             if (!ConsoleScreens.isInstalled()) {
                 throw AetherException.conflict("screen is not installed. Install it with 'sudo apt-get install screen'; a minute later the consoles are here");
             }
