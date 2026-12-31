@@ -4,7 +4,7 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
-Nothing yet.
+- **Persistence can be switched** while a group has servers. Switched on, running servers keep the files they have. Switched off, their files are moved to `discarded` on the root before the next start, never deleted. Upgrade the node agents to use it.
 
 ## 1.0.0 (31 December 2026)
 

@@ -43,6 +43,14 @@ public final class Groups {
         return http.send("PUT", one(spec.name()), spec, GroupSpec.class);
     }
 
+    /**
+     * Replaces the definition. Without {@code setFilesAside}, a persistent group whose servers have files cannot become one that is not persistent.
+     * With it, the files are moved to {@code discarded} on the root at the next start of each server, which begins with fresh ones.
+     */
+    public CompletableFuture<GroupSpec> update(GroupSpec spec, boolean setFilesAside) {
+        return http.send("PUT", one(spec.name()) + query("setFilesAside", setFilesAside), spec, GroupSpec.class);
+    }
+
     /** {@code force} also deletes the group's instances. */
     public CompletableFuture<Void> delete(String name, boolean force) {
         return http.run("DELETE", one(name) + query("force", force), null);

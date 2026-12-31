@@ -58,11 +58,15 @@ class ProxyGroupController {
         return core.groups().get(KIND, name);
     }
 
-    /** Replaces the definition. Instances pick most changes up when they restart. */
+    /**
+     * Replaces the definition. Instances pick most changes up when they restart.
+     *
+     * @param setFilesAside confirms that instances of a group that is no longer persistent begin with fresh files
+     */
     @PutMapping("/{name}")
     @RequirePermission(Permissions.GROUPS_WRITE)
-    GroupSpec update(@PathVariable String name, @RequestBody GroupSpec spec) {
-        return core.groups().update(KIND, name, spec);
+    GroupSpec update(@PathVariable String name, @RequestBody GroupSpec spec, @RequestParam(defaultValue = "false") boolean setFilesAside) {
+        return core.groups().update(KIND, name, spec, setFilesAside);
     }
 
     @DeleteMapping("/{name}")

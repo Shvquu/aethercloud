@@ -103,7 +103,7 @@ Manage server groups.
 
 | Command | |
 | --- | --- |
-| `aether group apply FILE` | Create or replace a group from a YAML or JSON file ('-' reads standard input) |
+| `aether group apply FILE` | Create or replace a group from a YAML or JSON file ('-' reads standard input)<br>`--set-files-aside` Allow a group to stop being persistent: at their next start, its servers begin with fresh files, and the previous ones are moved to 'discarded' on their root |
 | `aether group create NAME` | Create a group from options, or from a file with 'apply'<br>`--type TYPE` Software: PAPER, PURPUR, VELOCITY, CUSTOM<br>`--minecraft VERSION` Minecraft version, or the Velocity version of a proxy group<br>`--min MIN` Servers that always run (default: 1)<br>`--max MAX` Upper limit for scaling<br>`--memory MEMORY` Heap of one server in MiB<br>`--template TEMPLATE` Template; repeat it for several, later ones win<br>`--max-players PLAYERS` Players per server<br>`--scaling` Start and stop servers by demand<br>`--persistent` Servers keep their files and stay on their root<br>`--initial` New players join this group<br>`--root-group GROUP` Only use roots of this group<br>`--region REGION` Only use roots in this region |
 | `aether group delete NAME` | Delete a group<br>`--force` Also delete its servers and their files |
 | `aether group export NAME` | Print the definition as YAML, for 'apply' |
@@ -170,7 +170,7 @@ Manage proxy groups.
 
 | Command | |
 | --- | --- |
-| `aether proxy group apply FILE` | Create or replace a group from a YAML or JSON file ('-' reads standard input) |
+| `aether proxy group apply FILE` | Create or replace a group from a YAML or JSON file ('-' reads standard input)<br>`--set-files-aside` Allow a group to stop being persistent: at their next start, its servers begin with fresh files, and the previous ones are moved to 'discarded' on their root |
 | `aether proxy group create NAME` | Create a group from options, or from a file with 'apply'<br>`--type TYPE` Software: PAPER, PURPUR, VELOCITY, CUSTOM<br>`--minecraft VERSION` Minecraft version, or the Velocity version of a proxy group<br>`--min MIN` Servers that always run (default: 1)<br>`--max MAX` Upper limit for scaling<br>`--memory MEMORY` Heap of one server in MiB<br>`--template TEMPLATE` Template; repeat it for several, later ones win<br>`--max-players PLAYERS` Players per server<br>`--scaling` Start and stop servers by demand<br>`--persistent` Servers keep their files and stay on their root<br>`--initial` New players join this group<br>`--root-group GROUP` Only use roots of this group<br>`--region REGION` Only use roots in this region |
 | `aether proxy group delete NAME` | Delete a group<br>`--force` Also delete its servers and their files |
 | `aether proxy group endpoints NAME` | Show which proxies should get new players, best first<br>`--strategy STRATEGY` Instead of the one of the group<br>`--from-region REGION` Where the players are |
