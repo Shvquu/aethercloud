@@ -7,6 +7,7 @@ import cloud.aether.api.model.NetworkSettings;
 import cloud.aether.api.model.RootLimits;
 import cloud.aether.api.model.RootRequest;
 import cloud.aether.api.model.TemplateRequest;
+import cloud.aether.cloudflare.FakeCloudflare;
 import cloud.aether.common.util.Json;
 import cloud.aether.controller.api.ControllerConfig;
 import cloud.aether.controller.api.ControllerMain;
@@ -21,15 +22,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
  * A complete installation for the browser tests of the dashboard and for working on it: a controller, two nodes, two proxies and
- * several servers. Everything is real except the Minecraft servers, which are {@link FakeServer}s. It runs until it is stopped.
+ * several servers. Everything is real except the Minecraft servers, which are {@link FakeServer}s, and Cloudflare, which is a
+ * {@link FakeCloudflare} with the zone example.com. It runs until it is stopped.
  *
- * <p>Arguments: HTTP port, directory of the built dashboard. The password of {@code admin} comes from {@code AETHER_ADMIN_PASSWORD}.
+ * <p>Arguments: HTTP port, directory of the built dashboard, directory of the controller modules. The password of {@code admin} comes from {@code AETHER_ADMIN_PASSWORD}.
  */
 public final class Stack {
     private Stack() {
@@ -40,7 +43,7 @@ public final class Stack {
         var directory = Files.createTempDirectory("aether-stack");
         var db = new TestDatabase();
         int nodePort = port + 1;
-        var controller = ControllerMain.start(new ControllerConfig("controller-1", directory.resolve("controller").toString(), args[1], null,
+        var controller = ControllerMain.start(new ControllerConfig("controller-1", directory.resolve("controller").toString(), args[1], args[2],
             new ControllerConfig.Http("127.0.0.1", port, null, null), new ControllerConfig.Nodes("127.0.0.1", nodePort, "127.0.0.1:" + nodePort, null),
             db.config(), null, new CoreConfig(10, 20, 5, 1, null), SecurityConfig.defaults()));
         var url = "http://127.0.0.1:" + port;
@@ -48,13 +51,19 @@ public final class Stack {
         try (var login = AetherClient.builder().url(url).build()) {
             session = login.accounts().login("admin", System.getenv("AETHER_ADMIN_PASSWORD")).join().token();
         }
+        var cloudflare = new FakeCloudflare("example.com", "example.net");
+        cloudflare.add("example.com", "A", "example.com", "198.51.100.20", "Website");
+        cloudflare.add("example.com", "TXT", "example.com", "\"v=spf1 -all\"", "");
+        cloudflare.add("example.com", "A", "play.example.com", "198.51.100.7", "old server");
         var software = Cluster.software(directory);
         var aether = AetherClient.builder().url(url).token(session).build();
+        module(aether, cloudflare);
         aether.system().updateSettings(new NetworkSettings("Example Network", true, 2)).join();
-        node(aether, directory, software, nodePort, "fra-1", "eu-central", 50.1, 8.7, 0);
-        node(aether, directory, software, nodePort, "ash-1", "us-east", 39.0, -77.5, 1);
+        node(aether, directory, software, nodePort, "fra-1", "203.0.113.10", "eu-central", 50.1, 8.7, 0);
+        node(aether, directory, software, nodePort, "ash-1", "203.0.113.20", "us-east", 39.0, -77.5, 1);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             controller.close();
+            cloudflare.close();
             Cluster.killProcesses(directory);
             db.close();
         }));
@@ -91,15 +100,23 @@ public final class Stack {
         Thread.sleep(Long.MAX_VALUE);
     }
 
-    private static void node(AetherClient aether, Path directory, Path software, int port, String name, String region, double latitude, double longitude,
-                                  int index) throws Exception {
+    private static void node(AetherClient aether, Path directory, Path software, int port, String name, String address, String region, double latitude, double longitude,
+                             int index) throws Exception {
         int first = 24000 + index * 100;
-        var enrollment = aether.roots().register(new RootRequest(name, null, "127.0.0.1", null, null, region, latitude, longitude, List.of("nvme"), null, null, null,
+        var enrollment = aether.roots().register(new RootRequest(name, null, address, "127.0.0.1", null, region, latitude, longitude, List.of("nvme"), null, null, null,
             new RootLimits(1, 1, 64, 50, first, first + 99))).join();
         var config = Cluster.nodeConfig(directory, name, software, port);
         NodeAgent.enroll(config, "127.0.0.1:" + port, enrollment.token());
         var agent = new NodeAgent(config, Connection.Options.DEFAULT, () -> { });
         agent.start();
+    }
+
+    /** Turns the Cloudflare module on, connected to the stand-in. */
+    static void module(AetherClient aether, FakeCloudflare cloudflare) {
+        aether.modules().configure("cloudflare", Map.of("apiUrl", cloudflare.apiUrl(), "resolverUrl", cloudflare.resolverUrl(), "spectrum", true,
+            "healthIntervalSeconds", 30)).join();
+        aether.modules().enable("cloudflare").join();
+        aether.modules().call("cloudflare", "POST", "/accounts", Map.of("name", "Example", "token", FakeCloudflare.TOKEN)).join();
     }
 
     private static GroupSpec group(String json) {

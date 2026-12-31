@@ -8,6 +8,7 @@ dependencies {
     testImplementation(testFixtures(project(":controller:controller-database")))
     testImplementation(project(":node:node-agent"))
     testImplementation(project(":link:link-client"))
+    testImplementation(testFixtures(project(":modules:cloudflare")))
     testImplementation(libs.picocli)
     testImplementation("org.springframework:spring-context")
     testRuntimeOnly(libs.logback)
@@ -30,7 +31,21 @@ val proxyPlugin = configurations.create("proxyPlugin") {
 }
 dependencies { proxyPlugin(project(mapOf("path" to ":proxy:proxy-velocity", "configuration" to "shadow"))) }
 
+// The bundled controller modules, laid out as in an installation.
+val bundledModules = configurations.create("bundledModules") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies { bundledModules(project(":modules:cloudflare")) }
+val modules = tasks.register<Sync>("modules") {
+    from(bundledModules)
+    into(layout.buildDirectory.dir("modules"))
+}
+
 tasks.test {
+    val moduleDirectory = files(modules)
+    inputs.files(moduleDirectory).withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add { listOf("-Daether.modules=${moduleDirectory.singleFile}") }
     val paths = velocityPaths.mapValues { objects.fileCollection().from(it.value) }
     val plugin = objects.fileCollection().from(proxyPlugin)
     paths.values.forEach { inputs.files(it).withNormalizer(ClasspathNormalizer::class) }
@@ -45,10 +60,11 @@ configurations.testRuntimeClasspath { exclude(group = "org.slf4j", module = "slf
 
 // Runs an installation for the browser tests in dashboard/e2e: ./gradlew :tests:e2e:stack
 tasks.register<JavaExec>("stack") {
-    dependsOn(":dashboard:site")
+    dependsOn(":dashboard:site", modules)
     description = "Runs a controller, two nodes and several instances until it is stopped."
     group = "verification"
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "cloud.aether.e2e.Stack"
-    args(providers.gradleProperty("port").getOrElse("7410"), layout.settingsDirectory.dir("dashboard/out").asFile.path)
+    args(providers.gradleProperty("port").getOrElse("7410"), layout.settingsDirectory.dir("dashboard/out").asFile.path,
+        layout.buildDirectory.dir("modules").get().asFile.path)
 }

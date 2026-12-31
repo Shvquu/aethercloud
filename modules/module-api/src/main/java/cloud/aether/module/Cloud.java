@@ -3,6 +3,7 @@ package cloud.aether.module;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.PlayerView;
+import cloud.aether.api.model.ProxyEndpoint;
 import cloud.aether.api.model.RootView;
 import cloud.aether.api.model.SystemStatistics;
 
@@ -16,6 +17,12 @@ public interface Cloud {
 
     /** Servers and proxies. */
     List<InstanceView> instances();
+
+    /**
+     * The proxies of a group that can take new players right now, best first by the strategy of the group. If there are none, these are
+     * the proxies of its fallback groups.
+     */
+    List<ProxyEndpoint> proxies(String group);
 
     List<PlayerView> players();
 

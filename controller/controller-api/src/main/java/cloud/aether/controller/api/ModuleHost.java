@@ -519,6 +519,11 @@ class ModuleHost {
         }
 
         @Override
+        public List<ProxyEndpoint> proxies(String group) {
+            return core.proxies().endpoints(group, null, ClientOrigin.UNKNOWN);
+        }
+
+        @Override
         public List<PlayerView> players() {
             return List.copyOf(core.players().online());
         }
