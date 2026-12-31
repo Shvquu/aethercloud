@@ -14,6 +14,13 @@ updates:
     schedule: { interval: weekly }
     groups:
       npm: { patterns: ["*"] }
+    ignore:
+      # eslint-config-next refuses newer ones.
+      - dependency-name: typescript
+        versions: [">=6.1"]
+      # The types of the oldest supported Node.js.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/setup"]
     schedule: { interval: weekly }
@@ -22,3 +29,7 @@ updates:
   - package-ecosystem: docker
     directory: /deployment/docker
     schedule: { interval: weekly }
+    ignore:
+      # The node image contains Java 21 and 25, because Minecraft versions need different ones.
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
