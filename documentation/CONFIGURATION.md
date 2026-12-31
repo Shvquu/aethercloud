@@ -181,8 +181,10 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `maintenance` | `false` | Only players with `aether.maintenance.bypass` may join. `aether group maintenance` and `aether proxy group maintenance` switch it |
 | `kick-at-maintenance` | `true` | When maintenance begins, players of a server group are moved to its fallback groups, and those of a proxy group are disconnected. `false`: they can stay |
 | `messages` | `{}` | Texts for players, see [VELOCITY.md](VELOCITY.md#messages) |
-| `proxy.tablist`, `proxy.motd`, `proxy.maintenance-motd` | empty | Only for proxy groups: [tab list](VELOCITY.md#tab-list) and [server list](VELOCITY.md#server-list) |
 | `plugin-permissions` | `[players.read, instances.read]` | What plugins on these servers may do through [PlayerAPI, ServerAPI and GroupAPI](BRIDGE.md#permissions-of-plugins) |
+| `proxy.tablist.pages` | `[]` | Only for proxy groups: texts above and below the list of players, see [VELOCITY.md](VELOCITY.md#tab-list) |
+| `proxy.tablist.interval-seconds` | `5` | How often its numbers are renewed and the next page is shown |
+| `proxy.motd`, `proxy.maintenance-motd` | `[]` | Only for proxy groups: texts for the [server list](VELOCITY.md#server-list) |
 | `priority` | `0` | When there is not enough room, groups with higher values come first |
 | `ports.start`, `ports.end` | range of the root | |
 | `jvm-args` | `[]` | More options for Java, beginning with `-X` or `-D`. Options that run other programs are refused |
