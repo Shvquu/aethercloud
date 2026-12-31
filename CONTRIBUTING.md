@@ -17,4 +17,6 @@ Thank you for helping. Reports of bugs, ideas and changes are all welcome.
 
 A decision that shapes the project, such as a new dependency or a change of the protocol, gets a [decision record](documentation/adr/README.md).
 
+Your changes are published under the [MIT License](LICENSE), like the rest of the project.
+
 Commit messages begin with a verb and say what the commit does: "Keep worlds that a restored controller does not know".
