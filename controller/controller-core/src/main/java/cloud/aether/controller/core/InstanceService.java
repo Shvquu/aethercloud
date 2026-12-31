@@ -109,7 +109,7 @@ public final class InstanceService {
             var now = clock.instant();
             var instance = new Instance(Ids.next(group.type().isProxy() ? "prx" : "srv"), nextName(group.name()), group.kind(), group.name(), group.type(),
                 group.minecraftVersion(), rootId, rootId != null, start ? InstanceState.PENDING : InstanceState.STOPPED,
-                start ? Desired.RUNNING : Desired.STOPPED, group.persistent(), group.maintenance(), 0, group.memory().max(),
+                start ? Desired.RUNNING : Desired.STOPPED, group.persistent(), false, 0, group.memory().max(),
                 group.resources().ramLimit(), group.resources().cpuLimit(), group.resources().diskMb(), 0, null, null, now, null, null, now);
             instances.save(instance);
             events.publish(EventTypes.SERVER_CREATED, Permissions.INSTANCES_READ, view.view(instance));
@@ -206,7 +206,7 @@ public final class InstanceService {
 
     void pushMetadata(Instance instance) {
         var group = groups.find(instance.group());
-        send(instance, new NodeMessages.InstanceMetadata(instance.id(), isInMaintenance(instance, group), java.util.Map.of()), Void.class)
+        send(instance, new NodeMessages.InstanceMetadata(instance.id(), isInMaintenance(instance, group), group.map(GroupSpec::variables).orElse(java.util.Map.of())), Void.class)
             .exceptionally(e -> null);
     }
 

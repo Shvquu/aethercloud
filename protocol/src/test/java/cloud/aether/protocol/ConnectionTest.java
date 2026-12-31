@@ -139,14 +139,14 @@ class ConnectionTest {
         var a = new Backends.Backend("a", "Lobby-1", "Lobby", "h", 1, 0, 10, 0, false, "26.3");
         var b = new Backends.Backend("b", "Lobby-2", "Lobby", "h", 2, 0, 10, 0, false, "26.3");
         var b2 = new Backends.Backend("b", "Lobby-2", "Lobby", "h", 2, 5, 10, 0, true, "26.3");
-        var from = new Backends.Snapshot(1, List.of(a, b), List.of());
-        var to = new Backends.Snapshot(2, List.of(b2), List.of());
+        var from = new Backends.Snapshot(1, List.of(a, b), List.of(), null);
+        var to = new Backends.Snapshot(2, List.of(b2), List.of(), null);
         var view = new Backends.View();
         view.apply(from);
         assertThat(view.apply(Backends.diff(from, to))).isTrue();
         assertThat(view.snapshot()).isEqualTo(to);
         assertThat(view.apply(Backends.diff(from, to))).isFalse();
-        assertThat(Backends.diff(to, new Backends.Snapshot(3, List.of(b2), List.of()))).isNull();
+        assertThat(Backends.diff(to, new Backends.Snapshot(3, List.of(b2), List.of(), null))).isNull();
     }
 
     private static void await(java.util.function.BooleanSupplier condition) {

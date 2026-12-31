@@ -1,0 +1,10 @@
+# Settings of AETHER-Bridge. Texts use MiniMessage: https://docs.papermc.io/adventure/minimessage/format/
+
+# How long players can read the message below before they are moved to another server (0 to 8).
+stop-delay-seconds: 3
+
+messages:
+  # When AETHER stops or restarts the server. <reason> and <server> are available.
+  stopping: "<gray><server> is restarting. You will be moved to another server.</gray>"
+  # When a server that players join directly is in maintenance. Behind proxies, AETHER-Proxy has its own message.
+  maintenance: "<red>This server is in maintenance. Please try again later.</red>"

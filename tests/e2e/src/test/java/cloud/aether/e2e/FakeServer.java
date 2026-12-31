@@ -1,6 +1,7 @@
 package cloud.aether.e2e;
 
 import cloud.aether.link.LinkClient;
+import cloud.aether.link.PlayerChannel;
 import cloud.aether.protocol.message.LinkMessages;
 import cloud.aether.protocol.message.NodeMessages;
 
@@ -32,6 +33,21 @@ public final class FakeServer {
         boolean proxy = Files.exists(Path.of("velocity.toml"));
         int port = proxy ? velocityPort() : paperPort();
         var players = new ConcurrentHashMap<UUID, NodeMessages.PlayerSnapshot.Player>();
+        var clients = new java.util.concurrent.atomic.AtomicReference<LinkClient>();
+        var minecraft = proxy ? null : new Minecraft.Server(System.getenv(LinkMessages.ENV_NAME), forwardingSecret(), new Minecraft.Server.Listener() {
+            @Override
+            public void joined(UUID uuid, String name) {
+                players.put(uuid, new NodeMessages.PlayerSnapshot.Player(uuid, name, null));
+                clients.get().player(NodeMessages.PlayerEvent.Action.JOIN, uuid, name, null);
+                System.out.println(name + " joined");
+            }
+
+            @Override
+            public void left(UUID uuid, String name) {
+                players.remove(uuid);
+                clients.get().player(NodeMessages.PlayerEvent.Action.QUIT, uuid, name, null);
+            }
+        });
         var link = LinkClient.fromEnvironment(System.getenv(), "fake", new LinkClient.Handler() {
             @Override
             public LinkMessages.Status status() {
@@ -50,7 +66,16 @@ public final class FakeServer {
 
             @Override
             public void command(String line) {
-                execute(line, players, null);
+                execute(line, players, null, minecraft);
+            }
+
+            @Override
+            public CompletableFuture<Void> stopping(String reason, int seconds) {
+                if (minecraft == null || minecraft.names().isEmpty()) {
+                    return CompletableFuture.completedFuture(null);
+                }
+                minecraft.names().forEach(name -> request(minecraft, name, new PlayerChannel(PlayerChannel.Action.LEAVE, "")));
+                return CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(2, java.util.concurrent.TimeUnit.SECONDS));
             }
 
             @Override
@@ -65,6 +90,7 @@ public final class FakeServer {
                 return CompletableFuture.completedFuture(null);
             }
         }).orElseThrow();
+        clients.set(link);
         link.start();
         if (Files.exists(Path.of("never-ready"))) {
             Thread.sleep(600_000);
@@ -74,16 +100,32 @@ public final class FakeServer {
             while (!link.isConnected()) {
                 Thread.sleep(10);
             }
+            if (minecraft != null) {
+                Thread.ofPlatform().daemon().start(() -> minecraft.run(socket));
+            }
             link.ready();
             var in = new BufferedReader(new InputStreamReader(System.in));
             for (String line; (line = in.readLine()) != null; ) {
-                execute(line, players, link);
+                execute(line, players, link, minecraft);
             }
             Thread.sleep(600_000);
         }
     }
 
-    private static void execute(String line, Map<UUID, NodeMessages.PlayerSnapshot.Player> players, LinkClient link) {
+    private static void request(Minecraft.Server minecraft, String player, PlayerChannel request) {
+        try {
+            minecraft.pluginMessage(player, PlayerChannel.ID, request.encode());
+        } catch (java.io.IOException e) {
+            System.out.println("request failed: " + e);
+        }
+    }
+
+    private static String forwardingSecret() throws Exception {
+        return Files.readAllLines(Path.of("config/paper-global.yml")).stream().filter(l -> l.strip().startsWith("secret:"))
+            .map(l -> l.substring(l.indexOf(':') + 1).strip().replace("\"", "")).findFirst().orElseThrow();
+    }
+
+    private static void execute(String line, Map<UUID, NodeMessages.PlayerSnapshot.Player> players, LinkClient link, Minecraft.Server minecraft) {
         var words = line.split(" ");
         switch (words[0]) {
             case "stop", "shutdown" -> {
@@ -104,6 +146,14 @@ public final class FakeServer {
                 var uuid = UUID.nameUUIDFromBytes(words[1].getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 players.remove(uuid);
                 link.player(NodeMessages.PlayerEvent.Action.QUIT, uuid, words[1], null);
+            }
+            case "move" -> request(minecraft, words[1], new PlayerChannel(PlayerChannel.Action.valueOf(words[2]), words[3]));
+            case "remove" -> {
+                try {
+                    minecraft.kick(words[1], "You broke a rule");
+                } catch (java.io.IOException e) {
+                    System.out.println("kick failed: " + e);
+                }
             }
             case "backends" -> link.backends().backends().forEach(b -> System.out.println("backend " + b.name() + " " + b.host() + ":" + b.port()));
             case "publish" -> link.publish(words[1], words[2], null, cloud.aether.common.util.Json.tree(words[3]));

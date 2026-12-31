@@ -50,6 +50,7 @@ public final class ControllerCore implements AutoCloseable {
     private final TemplateService templates;
     private final RootService roots;
     private final GroupService groups;
+    private final ProxyDirectory proxies;
     private final PlayerService players;
     private final ConsoleHub consoles;
     private final RolloutService rollouts;
@@ -81,6 +82,7 @@ public final class ControllerCore implements AutoCloseable {
         roots = new RootService(rootRepository, instanceRepository, view, state, instances, gateway, events, options.cluster(), clock,
             options.tlsFingerprint(), options.advertisedAddress());
         groups = new GroupService(groupRepository, instanceRepository, templateRepository, instances, events);
+        proxies = new ProxyDirectory(groups, instanceRepository, rootRepository, state);
         players = new PlayerService(playerRepository, instanceRepository, instances, events, clock);
         consoles = new ConsoleHub(instances);
         rollouts = new RolloutService(templates, groupRepository, instanceRepository, instances, workers, options.cluster(), clock);
@@ -94,6 +96,11 @@ public final class ControllerCore implements AutoCloseable {
             gateway, events);
         controlPlane = new ControlPlane(state, rootRepository, instances, reconciler, new ScalingEngine(groupRepository, instanceRepository, state, clock),
             backends, players, monitoring, accounts, audit, playerRepository, options.cluster(), workers);
+    }
+
+    /** Which proxies should get new connections. */
+    public ProxyDirectory proxies() {
+        return proxies;
     }
 
     public EventBus events() {

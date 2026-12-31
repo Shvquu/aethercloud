@@ -1,7 +1,9 @@
 package cloud.aether.sdk;
 
+import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceView;
+import cloud.aether.api.model.ProxyEndpoint;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -53,6 +55,13 @@ public final class Groups {
     /** Fixes the number of instances; null returns to automatic scaling. */
     public CompletableFuture<GroupSpec> scale(String name, Integer count) {
         return http.send("POST", one(name) + "/scale", body("count", count), GroupSpec.class);
+    }
+
+    /** Proxies of a proxy group that can take new players, best first. {@code strategy} and {@code origin} may be null. */
+    public CompletableFuture<List<ProxyEndpoint>> endpoints(String name, String strategy, ClientOrigin origin) {
+        var from = origin == null ? ClientOrigin.UNKNOWN : origin;
+        return http.list(one(name) + "/endpoints" + query("strategy", strategy, "region", from.region(), "latitude", from.latitude(), "longitude", from.longitude()),
+            ProxyEndpoint.class);
     }
 
     public CompletableFuture<List<InstanceView>> instances(String name) {

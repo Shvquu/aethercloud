@@ -1,6 +1,7 @@
 package cloud.aether.controller.api;
 
 import cloud.aether.api.model.AlertView;
+import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.CloudEvent;
 import cloud.aether.api.model.CreateInstanceRequest;
 import cloud.aether.api.model.GroupSpec;
@@ -9,6 +10,7 @@ import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.ModuleView;
 import cloud.aether.api.model.Permissions;
 import cloud.aether.api.model.PlayerView;
+import cloud.aether.api.model.ProxyEndpoint;
 import cloud.aether.api.model.RootView;
 import cloud.aether.api.model.SystemStatistics;
 import cloud.aether.common.AetherException;
@@ -53,6 +55,7 @@ import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleBiFunction;
 
@@ -437,6 +440,11 @@ class ModuleHost {
             ToDoubleBiFunction<GroupSpec, Root> adapter = (group, root) -> scorer.applyAsDouble(group, core.view().root(root.id()));
             core.schedulerScorers().add(adapter);
             resources.add(() -> core.schedulerScorers().remove(adapter));
+        }
+
+        @Override
+        public void proxyStrategy(String name, BiFunction<List<ProxyEndpoint>, ClientOrigin, List<ProxyEndpoint>> strategy) {
+            resources.add(core.proxies().register(name, strategy::apply));
         }
 
         @Override

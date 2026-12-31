@@ -11,6 +11,10 @@ public final class LinkMessages {
     public static final String ENV_ADDRESS = "AETHER_LINK_ADDRESS";
     public static final String ENV_TOKEN_FILE = "AETHER_LINK_TOKEN_FILE";
     public static final String ENV_INSTANCE = "AETHER_INSTANCE_ID";
+    /** For programs and scripts in the process that do not speak this protocol, and until the plugin is connected. */
+    public static final String ENV_NAME = "AETHER_INSTANCE_NAME";
+    public static final String ENV_GROUP = "AETHER_INSTANCE_GROUP";
+    public static final String ENV_NODE = "AETHER_NODE";
 
     private LinkMessages() {
     }
@@ -44,7 +48,12 @@ public final class LinkMessages {
     public record Status(int players, int maxPlayers, Double tps, Double mspt, long heapUsedMb, long heapMaxMb) {
     }
 
-    /** The server will stop or restart soon; plugins may warn players. */
+    /**
+     * The server is about to stop. A request: the plugin answers once players are warned and moved away, and the node waits
+     * for that a limited time before it stops the process.
+     *
+     * @param seconds how long the server has to stop once it is told to
+     */
     @Name("link.stopping")
     public record StopNotice(String reason, int seconds) {
     }

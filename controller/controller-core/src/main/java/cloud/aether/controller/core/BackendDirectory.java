@@ -82,7 +82,16 @@ public final class BackendDirectory {
         }
         var routes = specs.values().stream().filter(g -> g.kind() == InstanceKind.SERVER).sorted(java.util.Comparator.comparing(GroupSpec::name))
             .map(g -> new Backends.GroupRoute(g.name(), g.routing(), g.maintenance())).toList();
-        return new Backends.Snapshot(revision, backends, routes);
+        return new Backends.Snapshot(revision, backends, routes, proxies(all, roots, specs));
+    }
+
+    /** Proxies that players can be transferred to when theirs stops. */
+    private static List<Backends.Proxy> proxies(List<Instance> all, Map<String, Root> roots, Map<String, GroupSpec> specs) {
+        return all.stream().filter(i -> i.kind() == InstanceKind.PROXY && i.state() == InstanceState.RUNNING)
+            .filter(i -> !InstanceService.isInMaintenance(i, Optional.ofNullable(specs.get(i.group()))))
+            .filter(i -> roots.get(i.rootId()) != null && roots.get(i.rootId()).publicAddress() != null)
+            .map(i -> new Backends.Proxy(i.id(), i.name(), i.group(), roots.get(i.rootId()).publicAddress(), i.port()))
+            .sorted(java.util.Comparator.comparing(Backends.Proxy::name)).toList();
     }
 
     /** Best address to reach {@code to} from {@code from}: loopback, then a shared private network, then the public one. */

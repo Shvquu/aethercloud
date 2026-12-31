@@ -52,7 +52,9 @@ public final class LinkClient implements AutoCloseable {
         default void backendsChanged(Backends.Snapshot backends) {
         }
 
-        default void stopping(String reason, int seconds) {
+        /** The server will be told to stop when the result completes, or after a few seconds at the latest. */
+        default CompletableFuture<Void> stopping(String reason, int seconds) {
+            return CompletableFuture.completedFuture(null);
         }
 
         default void message(NodeMessages.CloudMessage message) {
@@ -77,6 +79,7 @@ public final class LinkClient implements AutoCloseable {
     private final Outbox outbox = new Outbox(5_000);
     private volatile LinkMessages.InstanceInfo instance;
     private volatile Connection current;
+    private volatile boolean welcomed;
     private volatile boolean ready;
     private volatile boolean closed;
     private volatile Thread thread;
@@ -96,8 +99,13 @@ public final class LinkClient implements AutoCloseable {
         var address = environment.get(LinkMessages.ENV_ADDRESS);
         var token = environment.get(LinkMessages.ENV_TOKEN_FILE);
         var id = environment.get(LinkMessages.ENV_INSTANCE);
-        return address == null || token == null || id == null ? Optional.empty()
-            : Optional.of(new LinkClient(address, Path.of(token), id, platformVersion, handler));
+        if (address == null || token == null || id == null) {
+            return Optional.empty();
+        }
+        var client = new LinkClient(address, Path.of(token), id, platformVersion, handler);
+        client.instance = new LinkMessages.InstanceInfo(id, environment.getOrDefault(LinkMessages.ENV_NAME, id),
+            environment.getOrDefault(LinkMessages.ENV_GROUP, ""), environment.getOrDefault(LinkMessages.ENV_NODE, ""), false, Map.of());
+        return Optional.of(client);
     }
 
     public void start() {
@@ -108,9 +116,9 @@ public final class LinkClient implements AutoCloseable {
         return current != null;
     }
 
-    /** Identity of this instance, or empty before the first connection. */
-    public Optional<LinkMessages.InstanceInfo> instance() {
-        return Optional.ofNullable(instance);
+    /** Identity of this instance. Attributes and maintenance are known after the first connection. */
+    public LinkMessages.InstanceInfo instance() {
+        return instance;
     }
 
     /** Last known view of the network. It stays available while the node or the controller is away. */
@@ -171,7 +179,8 @@ public final class LinkClient implements AutoCloseable {
             var token = Files.readString(tokenFile).strip();
             var welcome = connection.request(new LinkMessages.Hello(instanceId, token, Protocol.MIN_VERSION, Protocol.MAX_VERSION, AetherVersion.current(),
                 platformVersion), LinkMessages.Welcome.class).join();
-            boolean first = instance == null;
+            boolean first = !welcomed;
+            welcomed = true;
             instance = welcome.instance();
             outbox.attach(connection);
             current = connection;
@@ -226,7 +235,7 @@ public final class LinkClient implements AutoCloseable {
                 instance = m;
                 handler.instanceChanged(m);
             })
-            .onEvent(LinkMessages.StopNotice.class, (c, m) -> handler.stopping(m.reason(), m.seconds()))
+            .onRequest(LinkMessages.StopNotice.class, (c, m) -> handler.stopping(m.reason(), m.seconds()))
             .onEvent(LinkMessages.Command.class, (c, m) -> handler.command(m.command()))
             .onEvent(NodeMessages.CloudMessage.class, (c, m) -> handler.message(m))
             .onRequest(LinkMessages.SendPlayer.class, (c, m) -> handler.send(m.uuid(), m.server()))

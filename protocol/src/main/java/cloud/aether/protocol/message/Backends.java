@@ -27,13 +27,21 @@ public final class Backends {
     public record GroupRoute(String group, RoutingSpec routing, boolean maintenance) {
     }
 
-    @Name("backends.snapshot")
-    public record Snapshot(long revision, List<Backend> backends, List<GroupRoute> groups) {
+    /** A running proxy with the public address that players can use. */
+    public record Proxy(String instanceId, String name, String group, String host, int port) {
     }
 
-    /** Applies on top of {@code baseRevision}; a receiver at another revision asks for a snapshot with {@link Resync}. */
+    @Name("backends.snapshot")
+    public record Snapshot(long revision, List<Backend> backends, List<GroupRoute> groups, List<Proxy> proxies) {
+        public Snapshot {
+            proxies = proxies == null ? List.of() : proxies;
+        }
+    }
+
+    /** Applies on top of {@code baseRevision}; groups and proxies are null without changes; a receiver at another revision asks for a snapshot with {@link Resync}. */
     @Name("backends.delta")
-    public record Delta(long baseRevision, long revision, List<Backend> upserts, List<String> removals, List<GroupRoute> groups) {
+    public record Delta(long baseRevision, long revision, List<Backend> upserts, List<String> removals, List<GroupRoute> groups,
+                        List<Proxy> proxies) {
     }
 
     @Name("backends.resync")
@@ -45,12 +53,14 @@ public final class Backends {
         private long revision = -1;
         private final Map<String, Backend> backends = new LinkedHashMap<>();
         private List<GroupRoute> groups = List.of();
+        private List<Proxy> proxies = List.of();
 
         public synchronized void apply(Snapshot snapshot) {
             revision = snapshot.revision();
             backends.clear();
             snapshot.backends().forEach(b -> backends.put(b.instanceId(), b));
             groups = List.copyOf(snapshot.groups());
+            proxies = List.copyOf(snapshot.proxies());
         }
 
         /** Returns false when the delta does not fit and a snapshot is needed. */
@@ -64,6 +74,9 @@ public final class Backends {
             if (delta.groups() != null) {
                 groups = List.copyOf(delta.groups());
             }
+            if (delta.proxies() != null) {
+                proxies = List.copyOf(delta.proxies());
+            }
             return true;
         }
 
@@ -72,7 +85,7 @@ public final class Backends {
         }
 
         public synchronized Snapshot snapshot() {
-            return new Snapshot(revision, new ArrayList<>(backends.values()), groups);
+            return new Snapshot(revision, new ArrayList<>(backends.values()), groups, proxies);
         }
     }
 
@@ -87,9 +100,11 @@ public final class Backends {
             }
         }
         boolean groupsChanged = !from.groups().equals(to.groups());
-        if (upserts.isEmpty() && old.isEmpty() && !groupsChanged) {
+        boolean proxiesChanged = !from.proxies().equals(to.proxies());
+        if (upserts.isEmpty() && old.isEmpty() && !groupsChanged && !proxiesChanged) {
             return null;
         }
-        return new Delta(from.revision(), to.revision(), upserts, List.copyOf(old.keySet()), groupsChanged ? to.groups() : null);
+        return new Delta(from.revision(), to.revision(), upserts, List.copyOf(old.keySet()), groupsChanged ? to.groups() : null,
+            proxiesChanged ? to.proxies() : null);
     }
 }

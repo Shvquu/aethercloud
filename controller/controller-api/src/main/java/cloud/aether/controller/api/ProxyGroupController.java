@@ -1,9 +1,11 @@
 package cloud.aether.controller.api;
 
+import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.Permissions;
+import cloud.aether.api.model.ProxyEndpoint;
 import cloud.aether.controller.core.ControllerCore;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -80,6 +82,17 @@ class ProxyGroupController {
     @RequirePermission(Permissions.GROUPS_WRITE)
     GroupSpec scale(@PathVariable String name, @RequestBody Scale scale) {
         return core.groups().setManualCount(KIND, name, scale.count());
+    }
+
+    /**
+     * Proxies that can take new players, best first. External load balancers and DNS automation use this; it does not
+     * influence which backend server a proxy chooses.
+     */
+    @GetMapping("/{name}/endpoints")
+    @RequirePermission(Permissions.INSTANCES_READ)
+    List<ProxyEndpoint> endpoints(@PathVariable String name, @RequestParam(required = false) String strategy, @RequestParam(required = false) String region,
+                                  @RequestParam(required = false) Double latitude, @RequestParam(required = false) Double longitude) {
+        return core.proxies().endpoints(name, strategy, new ClientOrigin(region, latitude, longitude));
     }
 
     @GetMapping("/{name}/instances")

@@ -1,6 +1,7 @@
 [versions]
 spring-boot = "4.2.1"
 shadow = "9.6.1"
+asm = "9.11.1"
 picocli = "4.7.7"
 oshi = "7.9.1"
 night-config = "3.9.0"
@@ -38,6 +39,8 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj = { module = "org.assertj:assertj-core" }
 mockito = { module = "org.mockito:mockito-core" }
 embedded-postgres = { module = "io.zonky.test:embedded-postgres", version.ref = "embedded-postgres" }
+shadow-plugin = { module = "com.gradleup.shadow:shadow-gradle-plugin", version.ref = "shadow" }
+asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

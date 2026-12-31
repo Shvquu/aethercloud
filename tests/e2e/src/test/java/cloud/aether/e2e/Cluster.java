@@ -63,7 +63,7 @@ final class Cluster implements AutoCloseable {
     static Path software(Path directory) throws Exception {
         var software = Files.createDirectories(directory.resolve("software"));
         for (var name : List.of("paper-26.3", "paper-1.21.11", "purpur-1.21.8", "velocity-latest")) {
-            fakeJar(software.resolve(name + ".jar"));
+            launcher(software.resolve(name + ".jar"), FakeServer.class.getName(), System.getProperty("java.class.path"));
         }
         return software;
     }
@@ -79,13 +79,13 @@ final class Cluster implements AutoCloseable {
         ProcessHandle.allProcesses().filter(p -> p.info().commandLine().orElse("").contains(marker)).forEach(ProcessHandle::destroyForcibly);
     }
 
-    /** The class path of the test goes into the manifest, so the jar stays tiny. */
-    private static void fakeJar(Path target) throws Exception {
+    /** A tiny jar that starts a class: the class path goes into the manifest. */
+    static void launcher(Path target, String mainClass, String classPath) throws Exception {
         var manifest = new Manifest();
         var attributes = manifest.getMainAttributes();
         attributes.putValue("Manifest-Version", "1.0");
-        attributes.putValue("Main-Class", FakeServer.class.getName());
-        attributes.putValue("Class-Path", Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
+        attributes.putValue("Main-Class", mainClass);
+        attributes.putValue("Class-Path", Arrays.stream(classPath.split(File.pathSeparator))
             .map(p -> Path.of(p).toUri().toString()).collect(Collectors.joining(" ")));
         new JarOutputStream(Files.newOutputStream(target), manifest).close();
     }

@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +45,7 @@ final class InstanceManager {
     private static final Pattern READY = Pattern.compile("Done \\([0-9.,]+s\\)!");
     private static final Pattern INSTANCE_ID = Pattern.compile("[a-z]{3}_[A-Za-z0-9]{1,40}");
     private static final Duration TERMINATE_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration EVACUATION_TIMEOUT = Duration.ofSeconds(10);
 
     /** Connection of the manager to the outside. */
     interface Output {
@@ -257,7 +259,8 @@ final class InstanceManager {
     private void launch(Managed managed, List<String> command, Path directory, Path tokenFile) throws IOException {
         var spec = managed.spec;
         var environment = Map.of(LinkMessages.ENV_ADDRESS, link.address(), LinkMessages.ENV_TOKEN_FILE, tokenFile.toString(),
-            LinkMessages.ENV_INSTANCE, spec.instanceId());
+            LinkMessages.ENV_INSTANCE, spec.instanceId(), LinkMessages.ENV_NAME, spec.name(), LinkMessages.ENV_GROUP, spec.group(),
+            LinkMessages.ENV_NODE, nodeName);
         synchronized (managed) {
             managed.preparing = null;
             if (managed.stopRequested) {
@@ -417,8 +420,26 @@ final class InstanceManager {
             managed.process.kill();
         } else if (first) {
             LOG.info("Stopping {}: {}", managed.spec.name(), reason);
-            link.send(instanceId, new LinkMessages.StopNotice(reason == null ? "" : reason, managed.spec.stopTimeoutSeconds()));
-            workers.execute(() -> shutDown(managed));
+            workers.execute(() -> {
+                evacuate(managed, reason == null ? "" : reason);
+                shutDown(managed);
+            });
+        }
+    }
+
+    /** Gives the plugin the chance to warn players and to move them to other servers or proxies. */
+    private void evacuate(Managed managed, String reason) {
+        if (!link.isLinked(managed.spec.instanceId())) {
+            return;
+        }
+        try {
+            CompletableFuture.anyOf(managed.process.onExit(),
+                    link.request(managed.spec.instanceId(), new LinkMessages.StopNotice(reason, managed.spec.stopTimeoutSeconds()), Void.class))
+                .get(EVACUATION_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | java.util.concurrent.ExecutionException e) {
+            LOG.debug("{} did not finish its preparations to stop: {}", managed.spec.name(), AetherException.describe(e));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -538,7 +559,13 @@ final class InstanceManager {
 
     LinkMessages.InstanceInfo info(String instanceId) {
         var managed = require(instanceId);
-        return new LinkMessages.InstanceInfo(instanceId, managed.spec.name(), managed.spec.group(), nodeName, managed.maintenance, managed.attributes);
+        // The variables of the group as of the start, then what has changed since.
+        var attributes = new HashMap<>(managed.spec.variables() == null ? Map.<String, String>of() : managed.spec.variables());
+        attributes.putAll(managed.attributes);
+        if ("true".equalsIgnoreCase(managed.spec.properties().get("online-mode"))) {
+            attributes.put("aether.standalone", "true");
+        }
+        return new LinkMessages.InstanceInfo(instanceId, managed.spec.name(), managed.spec.group(), nodeName, managed.maintenance, attributes);
     }
 
     /** Working directory of an instance, also of a stopped persistent one. */

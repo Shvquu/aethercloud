@@ -128,6 +128,10 @@ final class ServerConfiguration {
                 config.set(key, typed(value));
             }
         });
+        if (!config.contains("advanced.accepts-transfers")) {
+            // A proxy that stops hands its players over to the others of its group.
+            config.set("advanced.accepts-transfers", true);
+        }
         if (!config.contains("show-max-players")) {
             config.set("show-max-players", start.maxPlayers());
         }

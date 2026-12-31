@@ -62,7 +62,7 @@ public final class GroupService {
         }
         groups.update(spec);
         changed(spec.name());
-        if (current.maintenance() != spec.maintenance()) {
+        if (current.maintenance() != spec.maintenance() || !current.variables().equals(spec.variables())) {
             instances.findByGroup(spec.name()).stream().filter(i -> i.state().isActive()).forEach(service::pushMetadata);
         }
         return spec;
@@ -123,7 +123,7 @@ public final class GroupService {
     }
 
     private void awaitEmpty(GroupSpec group) {
-        long deadline = System.nanoTime() + Duration.ofSeconds(group.stopTimeoutSeconds() + 15L).toNanos();
+        long deadline = System.nanoTime() + Duration.ofSeconds(group.stopTimeoutSeconds() + 30L).toNanos();
         while (!instances.findByGroup(group.name()).isEmpty()) {
             if (System.nanoTime() > deadline) {
                 throw AetherException.conflict("The instances of '" + group.name() + "' are still being removed; delete the group again in a moment");

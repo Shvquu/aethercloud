@@ -1,12 +1,16 @@
 package cloud.aether.module;
 
 import cloud.aether.api.model.AlertView;
+import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.CloudEvent;
 import cloud.aether.api.model.GroupSpec;
+import cloud.aether.api.model.ProxyEndpoint;
 import cloud.aether.api.model.RootView;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.ToDoubleBiFunction;
 
@@ -47,6 +51,12 @@ public interface ModuleContext {
 
     /** Influences placement: returns a preference between 0 and 1 for running an instance of a group on a root. */
     void scheduler(ToDoubleBiFunction<GroupSpec, RootView> scorer);
+
+    /**
+     * Adds a strategy that decides which proxies get new players, next to the built-in ones. Proxy groups use it as
+     * {@code routing.strategy}. The function gets the usable proxies and returns them ordered, best first.
+     */
+    void proxyStrategy(String name, BiFunction<List<ProxyEndpoint>, ClientOrigin, List<ProxyEndpoint>> strategy);
 
     /** Opens an alert unless the same rule already has one for the subject. */
     void alert(String rule, AlertView.Severity severity, String subject, String message);

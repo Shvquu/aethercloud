@@ -1,0 +1,16 @@
+name: AETHER-Bridge
+version: "${version}"
+main: cloud.aether.bridge.paper.AetherBridgePlugin
+description: Connects this server to its AETHER node and offers the AETHER API to other plugins.
+author: AETHER
+api-version: "1.21"
+folia-supported: true
+commands:
+  aether:
+    description: Shows how this server is connected to the network
+    usage: /aether
+    permission: aether.command
+permissions:
+  aether.command:
+    description: Use /aether
+    default: op
