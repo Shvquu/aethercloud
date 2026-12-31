@@ -1,0 +1,24 @@
+# A server group: aether group apply lobby.yml
+name: Lobby
+type: PAPER
+minecraft-version: "1.21.11"
+min-servers: 2
+max-servers: 10
+memory:
+  min: 1024
+  max: 2048
+resources:
+  cpu-limit: 2
+  ram-limit: 3072
+scaling:
+  enabled: true
+  min-players: 20
+  max-players: 100
+  scale-up-threshold: 80
+  scale-down-threshold: 20
+routing:
+  # Joining players come here, and players return here when their server stops.
+  initial: true
+  strategy: lowest-players
+templates: []
+auto-start: true

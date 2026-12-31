@@ -1,0 +1,149 @@
+package cloud.aether.controller.core;
+
+import cloud.aether.api.model.EventTypes;
+import cloud.aether.api.model.GroupSpec;
+import cloud.aether.api.model.InstanceKind;
+import cloud.aether.api.model.Permissions;
+import cloud.aether.api.model.ScalingSpec;
+import cloud.aether.common.AetherException;
+import cloud.aether.controller.database.GroupRepository;
+import cloud.aether.controller.database.Instance.Desired;
+import cloud.aether.controller.database.InstanceRepository;
+import cloud.aether.controller.database.TemplateRepository;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** Definitions of server and proxy groups. */
+public final class GroupService {
+    private final GroupRepository groups;
+    private final InstanceRepository instances;
+    private final TemplateRepository templates;
+    private final InstanceService service;
+    private final EventBus events;
+
+    public GroupService(GroupRepository groups, InstanceRepository instances, TemplateRepository templates, InstanceService service, EventBus events) {
+        this.groups = groups;
+        this.instances = instances;
+        this.templates = templates;
+        this.service = service;
+        this.events = events;
+    }
+
+    public List<GroupSpec> list(InstanceKind kind) {
+        return groups.findAll(kind);
+    }
+
+    public GroupSpec get(InstanceKind kind, String name) {
+        return groups.find(name).filter(g -> g.kind() == kind)
+            .orElseThrow(() -> AetherException.notFound(kind == InstanceKind.PROXY ? "Proxy group" : "Group", name));
+    }
+
+    public GroupSpec create(InstanceKind kind, GroupSpec spec) {
+        check(kind, spec);
+        if (groups.find(spec.name()).isPresent()) {
+            throw AetherException.conflict("Group '" + spec.name() + "' already exists");
+        }
+        groups.insert(spec);
+        changed(spec.name());
+        return spec;
+    }
+
+    /** Replaces the definition. Running instances keep their settings until they restart; routing and maintenance apply at once. */
+    public GroupSpec update(InstanceKind kind, String name, GroupSpec spec) {
+        var current = get(kind, name);
+        if (!current.name().equals(spec.name())) {
+            throw AetherException.invalid("A group cannot be renamed");
+        }
+        check(kind, spec);
+        if (current.persistent() != spec.persistent() && !instances.findByGroup(current.name()).isEmpty()) {
+            throw AetherException.conflict("persistent can only be changed while the group has no instances");
+        }
+        groups.update(spec);
+        changed(spec.name());
+        if (current.maintenance() != spec.maintenance() || !current.variables().equals(spec.variables())) {
+            instances.findByGroup(spec.name()).stream().filter(i -> i.state().isActive()).forEach(service::pushMetadata);
+        }
+        return spec;
+    }
+
+    public GroupSpec setMaintenance(InstanceKind kind, String name, boolean maintenance) {
+        return update(kind, name, get(kind, name).withMaintenance(maintenance));
+    }
+
+    /**
+     * @param count fixed number of instances, or null to return to automatic scaling
+     */
+    public GroupSpec setManualCount(InstanceKind kind, String name, Integer count) {
+        var group = get(kind, name);
+        if (count != null && count > group.maxServers()) {
+            throw AetherException.invalid("The group allows at most " + group.maxServers() + " instances");
+        }
+        ScalingSpec scaling = group.scaling().withManualCount(count);
+        return update(kind, name, group.withScaling(scaling));
+    }
+
+    private void check(InstanceKind kind, GroupSpec spec) {
+        var problems = new ArrayList<String>();
+        if (spec.type().isProxy() != (kind == InstanceKind.PROXY)) {
+            problems.add(kind == InstanceKind.PROXY ? "type must be VELOCITY for proxy groups" : "type must be PAPER, PURPUR or CUSTOM for server groups");
+        }
+        spec.validate(problems::add);
+        for (var template : spec.templates()) {
+            if (templates.find(template).isEmpty()) {
+                problems.add("template '" + template + "' does not exist");
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw AetherException.invalid("Invalid group: " + String.join("; ", problems));
+        }
+    }
+
+    /**
+     * @param force also delete the group's instances, including the data of persistent ones
+     */
+    public void delete(InstanceKind kind, String name, boolean force) {
+        var group = get(kind, name);
+        var members = instances.findByGroup(group.name());
+        if (!members.isEmpty()) {
+            if (!force) {
+                throw AetherException.conflict("Group '" + name + "' still has " + members.size() + " instances");
+            }
+            // Nothing may recreate the instances while they are being removed.
+            groups.update(new GroupSpec(group.name(), group.type(), group.minecraftVersion(), group.build(), group.description(), 0, group.maxServers(),
+                group.memory(), group.resources(), ScalingSpec.defaults(), group.placement(), group.recovery(), group.routing(), group.templates(), false,
+                group.persistent(), true, group.priority(), group.ports(), group.jvmArgs(), group.properties(), group.variables(),
+                group.startupTimeoutSeconds(), group.stopTimeoutSeconds()));
+            removeInstances(group);
+        }
+        groups.delete(group.name());
+        changed(group.name());
+    }
+
+    private void removeInstances(GroupSpec group) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(group.stopTimeoutSeconds() + 30L).toNanos();
+        while (true) {
+            var remaining = instances.findByGroup(group.name());
+            if (remaining.isEmpty()) {
+                return;
+            }
+            // Looked up again each time: a pass that had read the group before the update above may still have created some.
+            remaining.forEach(i -> service.mutate(i.id(), current -> current.withDesired(Desired.DELETED)));
+            if (System.nanoTime() > deadline) {
+                throw AetherException.conflict("The instances of '" + group.name() + "' are still being removed; delete the group again in a moment");
+            }
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw AetherException.conflict("Interrupted while removing instances");
+            }
+        }
+    }
+
+    private void changed(String name) {
+        events.publish(EventTypes.CONFIGURATION_CHANGED, Permissions.GROUPS_READ, Map.of("kind", "group", "name", name));
+    }
+}

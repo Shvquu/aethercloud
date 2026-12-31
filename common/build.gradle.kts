@@ -1,0 +1,14 @@
+plugins { id("aether.published") }
+
+dependencies {
+    api(platform(libs.spring.boot.bom))
+    api(libs.jackson.databind)
+    api(libs.slf4j.api)
+    implementation(libs.jackson.yaml)
+}
+
+tasks.processResources {
+    val version = project.version.toString()
+    inputs.property("version", version)
+    filesMatching("**/version.properties") { expand("version" to version) }
+}

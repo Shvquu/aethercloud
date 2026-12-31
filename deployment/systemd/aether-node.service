@@ -1,0 +1,50 @@
+[Unit]
+Description=AETHER node agent
+Documentation=https://github.com/Shvquu/aethercloud/blob/main/documentation/NODE.md
+Wants=network-online.target
+# The agent asks systemd whether the machine is shutting down, so dbus has to outlast it.
+After=network-online.target dbus.service
+StartLimitIntervalSec=0
+
+[Service]
+User=aether-node
+Group=aether-node
+EnvironmentFile=-/etc/aether/node.env
+ExecStart=/opt/aether/node/bin/aether-node run
+Restart=always
+RestartSec=5
+# 143: stopped by a signal. 75: a restart was requested in the dashboard. 78: not enrolled, or the configuration is invalid.
+SuccessExitStatus=143 75
+RestartPreventExitStatus=78
+
+# Minecraft servers and proxies keep running while the agent restarts or is upgraded; the new agent takes them over.
+KillMode=process
+# A server that the kernel ends for lack of memory must not take the agent and the other servers with it.
+OOMPolicy=continue
+OOMScoreAdjust=-100
+TasksMax=infinity
+LimitNOFILE=1048576
+# When the machine shuts down, the agent first moves the players and stops all servers.
+TimeoutStopSec=120
+
+StateDirectory=aether-node
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

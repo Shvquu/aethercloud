@@ -1,0 +1,17 @@
+.gradle/
+build/
+!build-logic/
+out/
+.idea/
+*.iml
+.vscode/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.kotlin/
+.env
+*.log
+/run/
+test-results/
+playwright-report/

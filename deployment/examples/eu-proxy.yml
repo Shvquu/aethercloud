@@ -1,0 +1,21 @@
+# A proxy group: aether proxy group apply eu-proxy.yml
+name: EU-Proxy
+type: VELOCITY
+minecraft-version: latest
+min-servers: 2
+max-servers: 4
+memory:
+  min: 512
+  max: 1024
+resources:
+  cpu-limit: 2
+  ram-limit: 1536
+# One proxy per root on the standard port, so that players need no port and DNS address records are enough.
+ports:
+  start: 25565
+  end: 25565
+placement:
+  spread: true
+recovery:
+  on-root-failure: REPROVISION
+auto-start: true

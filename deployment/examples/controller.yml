@@ -1,0 +1,57 @@
+# Complete configuration of an AETHER controller with its default values. Only the database password is required.
+# Any value can also come from the environment: AETHER_CONTROLLER_DATABASE__POOL_SIZE sets database.pool-size.
+# ${env:NAME}, ${env:NAME:default} and ${file:/path} insert values from outside of this file.
+
+# Name in logs and on the status page. Default: the host name.
+#id: controller-1
+
+data-directory: /var/lib/aether-controller
+dashboard: /opt/aether/dashboard
+modules-directory: /opt/aether/modules
+
+http:
+  bind: 127.0.0.1
+  port: 7400
+  # PEM files. Together they turn on HTTPS.
+  #certificate: /etc/aether/tls/fullchain.pem
+  #key: /etc/aether/tls/privkey.pem
+
+nodes:
+  bind: 0.0.0.0
+  port: 7420
+  # Address in enrollment commands. Default: host name and port.
+  #advertise: cloud.example.com:7420
+  # Password of the key store with the TLS identity in the data directory.
+  #keystore-password: ${file:/etc/aether/keystore-password}
+
+database:
+  url: jdbc:postgresql://localhost:5432/aether
+  username: aether
+  password: ${file:/etc/aether/database-password}
+  pool-size: 16
+
+# Optional: passes events on to standby controllers and other programs.
+#redis:
+#  url: redis://:password@redis.example.com:6379
+
+cluster:
+  degraded-after-seconds: 15
+  unreachable-after-seconds: 30
+  drain-timeout-seconds: 600
+  enrollment-token-hours: 24
+  retention:
+    raw-metrics-hours: 6
+    metrics-days: 90
+    audit-days: 365
+    crash-days: 90
+    player-days: 90
+
+security:
+  session-hours: 12
+  session-max-days: 14
+  requests-per-minute: 600
+  logins-per-minute: 10
+  # Addresses of web servers in front of the controller, so that it sees the real address of a client.
+  trusted-proxies: []
+  # Set to false only for plain HTTP inside a trusted network.
+  secure-cookies: true

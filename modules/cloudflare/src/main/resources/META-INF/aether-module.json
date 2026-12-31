@@ -1,0 +1,9 @@
+{
+  "id": "cloudflare",
+  "name": "Cloudflare",
+  "version": "${version}",
+  "description": "Keeps DNS records and Spectrum applications at Cloudflare in step with the proxies that can take players.",
+  "main": "cloud.aether.cloudflare.CloudflareModule",
+  "apiVersion": 1,
+  "permissions": ["modules.cloudflare.read", "modules.cloudflare.write", "modules.cloudflare.accounts"]
+}

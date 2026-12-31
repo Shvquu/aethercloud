@@ -1,0 +1,27 @@
+name: Real Paper servers
+# Starts real Paper servers with AETHER-Bridge. Only by hand, because Paper servers need an accepted EULA.
+on:
+  workflow_dispatch:
+    inputs:
+      eula:
+        description: I accept the Minecraft EULA (https://aka.ms/MinecraftEULA)
+        type: boolean
+        default: false
+      versions:
+        description: Minecraft versions
+        default: 1.21.1 1.21.4 1.21.8 1.21.11 26.1.2 26.2 26.3
+permissions:
+  contents: read
+
+jobs:
+  servers:
+    if: inputs.eula
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: ./gradlew dist
+      - run: tests/install/run.sh ubuntu:24.04
+        env:
+          PAPER: ${{ inputs.versions }}

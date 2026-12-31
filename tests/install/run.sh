@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Installs, upgrades, backs up and restores AETHER on a fresh machine: tests/install/run.sh [image]
+# Needs Docker and the archives of ./gradlew dist. The machine is a container with systemd.
+#
+#   SOFTWARE=DIR           Use the server jars in DIR (velocity-latest.jar, ...) instead of downloading Velocity
+#   PAPER="1.21.11 26.3"   Also start real Paper servers of these versions. With this you accept the Minecraft EULA,
+#                          https://aka.ms/MinecraftEULA
+#   CERTIFICATES=DIR       Additional certificate authorities (*.crt) the machine should trust
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+dist=$(cd "$here/../../build/dist" && pwd)
+image=${1:-ubuntu:24.04}
+name=aether-install-test-$$
+context=$(mktemp -d)
+
+finish() {
+    status=$?
+    if [ $status != 0 ]; then
+        docker exec "$name" sh -c 'journalctl --no-pager -n 60 -u aether-controller -u aether-node; tail -n 40 /var/lib/aether-node/logs/node.log' || true
+    fi
+    docker rm -f "$name" > /dev/null 2>&1 || true
+    rm -rf "$context"
+    exit $status
+}
+trap finish EXIT
+
+step() { printf '\n### %s (%ss)\n' "$*" "$SECONDS"; }
+on() { docker exec -i "$name" bash -euo pipefail -c "$1"; }
+until_true() {
+    local end=$((SECONDS + $1))
+    until on "$2" > /dev/null 2>&1; do
+        [ $SECONDS -lt $end ] || { echo "Not reached within $1 s: $2" >&2; return 1; }
+        sleep 2
+    done
+}
+
+step "Starting a machine with $image"
+cp "$here/Dockerfile" "$context/"
+mkdir "$context/certificates"
+[ -z "${CERTIFICATES:-}" ] || cp "$CERTIFICATES"/*.crt "$context/certificates/"
+docker build -q --build-arg "BASE=$image" -t "aether-install-test:${image//[:\/]/-}" "$context" > /dev/null
+docker run -d --name "$name" --hostname cloud --privileged --cgroupns=private --tmpfs /run --tmpfs /run/lock -v "$dist:/dist:ro" \
+    ${SOFTWARE:+-v "$SOFTWARE:/software:ro"} "aether-install-test:${image//[:\/]/-}" > /dev/null
+until_true 60 '[[ $(systemctl is-system-running) =~ running|degraded ]]'
+on 'cd /root && for archive in controller node; do tar -xzf /dist/aether-$archive-*.tar.gz; done && mv aether-controller-* controller && mv aether-node-* node'
+
+step "Installing the controller"
+on 'cd /root/controller && ./install.sh --with-redis --advertise 127.0.0.1:7420'
+on 'aether login --url http://127.0.0.1:7400 -u admin < /var/lib/aether-controller/initial-admin-password'
+
+step "Installing the node agent"
+on 'aether --json root register local --ports 25565-25600 | jq -r .token > /root/token && test -s /root/token'
+on 'cd /root/node && ./install.sh --controller 127.0.0.1:7420 --token-file /root/token'
+until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
+if [ -n "${SOFTWARE:-}" ]; then
+    on 'printf "\nsoftware:\n  local-directory: /software\n" >> /etc/aether/node.yml && systemctl restart aether-node'
+fi
+
+step "Starting a Velocity proxy"
+on 'cat > /root/proxy.yml' <<'YAML'
+name: Proxy
+type: VELOCITY
+minecraft-version: latest
+min-servers: 1
+memory: { min: 256, max: 512 }
+YAML
+on 'aether proxy group apply /root/proxy.yml'
+until_true 180 '[[ $(aether --json proxy list | jq -r ".[0].state") == RUNNING ]]'
+if [ -z "${SOFTWARE:-}" ]; then
+    on 'aether proxy logs Proxy-1 | grep -i "aether"'
+fi
+
+if [ -n "${PAPER:-}" ]; then
+    on 'aether settings --accept-eula'
+    for version in $PAPER; do
+        step "Starting Paper $version"
+        group=Paper-${version//./-}
+        on "printf 'name: $group\ntype: PAPER\nminecraft-version: \"$version\"\nmin-servers: 1\nmemory: { min: 512, max: 1024 }\n' > /root/group.yml && aether group apply /root/group.yml"
+        until_true 300 "[[ \$(aether --json server info $group-1 | jq -r .state) == RUNNING ]]"
+        # Only the plugin inside of the server knows the ticks per second.
+        until_true 60 "aether --json server info $group-1 | jq -e '.stats.tps > 0'"
+        on "aether server command $group-1 'say AETHER install test' && sleep 2 && aether server logs $group-1 | tail -n 5"
+    done
+fi
+
+step "Upgrading"
+on 'cat /proc/$(pgrep -u aether-node -f velocity | head -1)/stat | cut -d" " -f1,22 > /root/before'
+on 'cd /root/controller && ./upgrade.sh'
+on 'cd /root/node && ./upgrade.sh'
+until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
+on 'cat /proc/$(pgrep -u aether-node -f velocity | head -1)/stat | cut -d" " -f1,22 | diff /root/before -'
+echo "The proxy kept running."
+
+step "Restoring a backup"
+on 'aether group list > /dev/null && /root/controller/backup.sh'
+on 'aether token create after-backup --scope roots.read > /dev/null'
+on 'cd /root/controller && ./restore.sh "$(ls -t /var/backups/aether/* | head -1)" --yes'
+until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
+on '! aether token list | grep after-backup'
+
+step "Restoring a damaged backup"
+on 'mkdir /root/damaged && tar -xzf "$(ls -t /var/backups/aether/* | head -1)" -C /root/damaged'
+on 'runuser -u postgres -- psql -q -c "CREATE DATABASE damaged"'
+on 'runuser -u postgres -- psql -q -d damaged -c "CREATE SCHEMA other; CREATE TYPE other.kind AS ENUM (); CREATE TABLE roots (kind other.kind)"'
+on 'runuser -u postgres -- pg_dump --format=custom damaged > /root/damaged/database.dump && tar -czf /root/damaged.tar.gz -C /root/damaged .'
+on '! /root/controller/restore.sh /root/damaged.tar.gz --yes'
+until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
+echo "The data is still there."
+
+step "Restarting the machine"
+on 'aether --json proxy list | jq -r ".[0].name" > /root/proxy && : > /var/lib/aether-node/logs/node.log'
+# systemd shuts down on this signal; the one of "docker stop" only makes it read its configuration again.
+docker kill --signal SIGRTMIN+3 "$name" > /dev/null
+[ "$(timeout 120 docker wait "$name")" != 137 ]
+docker start "$name" > /dev/null
+until_true 60 'systemctl is-active aether-controller aether-node'
+on 'grep "Stopping all servers" /var/lib/aether-node/logs/node.log && grep "$(cat /root/proxy) is STOPPED" /var/lib/aether-node/logs/node.log'
+until_true 120 '[[ $(aether --json proxy list | jq -r ".[0].state") == RUNNING ]]'
+echo "The proxy was stopped properly and runs again."
+
+echo "Passed on $image."

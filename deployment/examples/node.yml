@@ -1,0 +1,12 @@
+# AETHER node agent. Every setting is described in documentation/CONFIGURATION.md.
+# After a change: sudo systemctl restart aether-node (servers keep running)
+
+# Addresses of the controllers. Empty: the address from the enrollment.
+#controllers: [cloud.example.com:7420]
+
+# Server software comes from PaperMC and PurpurMC. They ask automated clients for a contact address.
+#software:
+#  contact: https://example.com
+
+# Java installations outside of /usr/lib/jvm and /opt/java.
+#java-homes: [/srv/jdk-25]

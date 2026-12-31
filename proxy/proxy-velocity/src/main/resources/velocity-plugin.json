@@ -1,0 +1,9 @@
+{
+  "id": "aether-proxy",
+  "name": "AETHER-Proxy",
+  "version": "${version}",
+  "description": "Connects this proxy to its AETHER node: servers, routing, fallback, maintenance and player tracking",
+  "authors": ["AETHER"],
+  "dependencies": [],
+  "main": "cloud.aether.proxy.velocity.AetherProxyPlugin"
+}
