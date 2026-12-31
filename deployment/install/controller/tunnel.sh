@@ -203,7 +203,7 @@ Hostnames it has now: $(tr '\n' ' ' <<< "${found:-none}")
 DONE
     else
         printf '\nThe dashboard can be reached at:\n\n  %s\n\n' "$found"
-        [ $mode != quick ] || echo "The address can take a minute to work, and changes with every start. \"aether tunnel status\" shows it. For one that stays, use --hostname."
+        [ $mode != quick ] || echo "The address can take some minutes to work, and changes with every start. \"aether tunnel status\" shows it. For one that stays, use --hostname."
     fi
     [ ! -e /var/lib/aether-controller/initial-admin-password ] || warn "Everyone with the address can see the sign-in now. Change the first password, then delete /var/lib/aether-controller/initial-admin-password"
 }

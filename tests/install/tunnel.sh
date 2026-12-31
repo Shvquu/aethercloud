@@ -52,7 +52,8 @@ if [ -z "${OFFLINE:-}" ]; then
     # A resolver may remember for a while that the new name did not exist.
     until_true 180 "curl -fsS --max-time 10 $address/api/v1/system/health"
     [[ $(curl -fsS "$address/") == *"<html"* ]]
-    # Through the address, as from another computer.
+    # Through the address, as from another computer. The machine may ask another resolver than this script, which learns the name later.
+    until_true 180 "on 'curl -fsS --max-time 10 $address/api/v1/system/health'"
     on "aether login --url $address -u admin < /var/lib/aether-controller/initial-admin-password"
     token=$(on "aether --json token create tunnel-test --scope '*' | jq -r .token")
     # The controller sees who the visitor is, not only the tunnel.
