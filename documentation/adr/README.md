@@ -16,3 +16,4 @@ others and take the next number.
 | [9](0009-modules-in-the-controller.md) | Extensions are modules with a small, versioned interface |
 | [10](0010-dashboard-as-static-files.md) | The dashboard is a static export, served by the controller |
 | [11](0011-persistent-servers-stay.md) | Persistent servers are never replaced automatically |
+| [12](0012-libraries-on-github-pages.md) | The libraries are in a Maven repository on GitHub Pages |

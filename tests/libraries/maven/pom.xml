@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>consumer</artifactId>
+    <version>1</version>
+
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>aether</id>
+            <url>${libraries}</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>cloud.aether</groupId>
+            <artifactId>aether-sdk</artifactId>
+            <version>${aether}</version>
+        </dependency>
+        <dependency>
+            <groupId>cloud.aether</groupId>
+            <artifactId>aether-module-api</artifactId>
+            <version>${aether}</version>
+        </dependency>
+        <dependency>
+            <groupId>cloud.aether</groupId>
+            <artifactId>aether-module-api</artifactId>
+            <version>${aether}</version>
+            <classifier>test-fixtures</classifier>
+        </dependency>
+        <dependency>
+            <groupId>cloud.aether</groupId>
+            <artifactId>aether-bridge-api</artifactId>
+            <version>${aether}</version>
+        </dependency>
+        <dependency>
+            <groupId>cloud.aether</groupId>
+            <artifactId>aether-proxy-api</artifactId>
+            <version>${aether}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <sourceDirectory>../src</sourceDirectory>
+        <directory>${output}</directory>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>com.example.Consumer</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

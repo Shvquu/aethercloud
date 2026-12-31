@@ -15,8 +15,6 @@ dependencies {
     testRuntimeOnly(libs.logback)
 }
 
-dependencies { "testFixturesImplementation"(platform(libs.spring.boot.bom)) }
-
 tasks.processResources {
     val version = project.version.toString()
     inputs.property("version", version)

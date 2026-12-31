@@ -38,15 +38,14 @@ file into a [template](CONFIGURATION.md#templates).
 
 ```kotlin
 repositories {
-    maven("https://maven.pkg.github.com/Shvquu/aethercloud") { credentials(PasswordCredentials::class) }
+    maven("https://shvquu.github.io/aethercloud")
 }
 dependencies {
     compileOnly("cloud.aether:aether-bridge-api:VERSION")
 }
 ```
 
-GitHub Packages asks for a GitHub account and a token with `read:packages` even for public packages. Or build the library yourself:
-`./gradlew :bridge:bridge-api:publishToMavenLocal`.
+[LIBRARIES.md](LIBRARIES.md) has the same for Maven, and the versions.
 
 In `plugin.yml`: `depend: [AETHER-Bridge]`, or `softdepend` and a check of `AetherAPI.isAvailable()`.
 
