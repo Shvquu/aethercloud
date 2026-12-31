@@ -25,14 +25,14 @@ aether diagnostics
 ```
 
 `/opt/aether/controller/bin/aether-controller --health`, run as `aether-controller`, ends with 0 when the program works, for monitoring
-tools and containers. `GET /api/v1/system/status` says the same without a sign-in, and whether this controller leads.
+tools and containers. `GET /api/v1/system/health` says the same without a sign-in: 200 from the controller that leads, 503 from a standby.
 
 | Exit code | |
 | --- | --- |
 | 70 | It lost the leadership and ended at once. systemd starts it again as standby |
 | 78 | The configuration is wrong; the last lines of the log say what. systemd does not start it again |
 
-**Forgotten password**: an administrator sets a new one under Accounts. If nobody can sign in any more, delete the accounts, and the next
+**Forgotten password**: an administrator sets a new one under *Users & Permissions*. If nobody can sign in any more, delete the accounts, and the next
 start creates `admin` again with a new password. API tokens end with their accounts.
 
 ```sh
@@ -55,7 +55,7 @@ All of this is in a [backup](INSTALLATION.md#backup-and-recovery).
 ## Several controllers
 
 One controller is enough for a network of any size, and a crash of it is not an emergency. With more than one, another takes over within
-seconds. Exactly one leads at any time; the others are on standby and answer only `GET /system/status`.
+seconds. Exactly one leads at any time; the others are on standby and answer only `GET /system/health`, `/system/status` and `/system/version`.
 
 All of them need:
 
@@ -72,7 +72,7 @@ controllers: [controller-1.example.com:7420, controller-2.example.com:7420]
 ```
 
 Agents find the one that leads. The command line takes several addresses as well (`--url https://a,https://b`). For the dashboard, let your
-web server or load balancer send requests to the controller whose `/api/v1/system/status` contains `"leader":true`.
+web server or load balancer send requests to the controller whose `/api/v1/system/health` answers with 200.
 
 The leader holds a lock in the database. If it loses the database, it ends its own process before another can take the lock, and nodes refuse
 commands of a former leader, so two controllers can never give contradicting orders. See
@@ -86,7 +86,7 @@ It hands out every event to everyone who can read it, so give it a password and 
 
 ## Alerts and diagnostics
 
-Alerts are raised and resolved by the controller. They appear in the dashboard, in `GET /alerts` and as [events](API.md#events).
+Alerts are raised and resolved by the controller. They appear in the dashboard, in `GET /monitoring/alerts` and as [events](API.md#events).
 
 | Rule | Severity | Raised when |
 | --- | --- | --- |
@@ -105,13 +105,13 @@ templates and fallback groups, a missing lobby, an EULA that was not accepted. E
 
 ## Prometheus
 
-`GET /api/v1/metrics/prometheus` returns current values in the Prometheus format. It needs a token with the permission `monitoring.read`:
+`GET /api/v1/system/metrics` returns current values in the Prometheus format. It needs a token with the permission `monitoring.read`:
 
 ```yaml
 scrape_configs:
   - job_name: aether
     scheme: https
-    metrics_path: /api/v1/metrics/prometheus
+    metrics_path: /api/v1/system/metrics
     authorization:
       credentials_file: /etc/prometheus/aether-token
     static_configs:

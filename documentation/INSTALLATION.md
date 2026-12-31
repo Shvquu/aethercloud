@@ -125,7 +125,7 @@ dashboard to other machines without HTTPS: passwords would travel in plain text.
 
 ## Root servers
 
-1. In the dashboard choose **Roots → Add root server**, or run `aether root register eu-1 --region eu`. You get an address and a token, which
+1. In the dashboard choose **Roots → Add root**, or run `aether root register eu-1 --region eu`. You get an address and a token, which
    works once and for 24 hours.
 2. On the root server, unpack `aether-node-<version>.tar.gz` and run:
 

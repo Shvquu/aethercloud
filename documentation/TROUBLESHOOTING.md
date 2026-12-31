@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Begin with `aether diagnostics`, or *Diagnostics* in the dashboard. It finds the usual mistakes and says how to correct them. If the controller itself does not run,
+Begin with `aether diagnostics`, or *Monitoring → Diagnostics* in the dashboard. It finds the usual mistakes and says how to correct them. If the controller itself does not run,
 `journalctl -u aether-controller -n 50` shows why.
 
 - [Controller](#controller)
