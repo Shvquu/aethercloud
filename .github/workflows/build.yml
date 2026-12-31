@@ -121,3 +121,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: git ls-files '*.sh' | xargs shellcheck --severity=warning -x
+
+  # The ruleset of the main branch asks for this one job, so that jobs can be added and renamed here without a change of the settings.
+  complete:
+    name: Build complete
+    needs: [test, compatibility, libraries, dashboard, install, docker, scripts]
+    # Not "!cancelled()": GitHub counts a skipped job as passed.
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Did every job pass?
+        run: |
+          echo "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs) }}

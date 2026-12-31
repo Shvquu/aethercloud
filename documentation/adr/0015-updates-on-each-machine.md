@@ -1,4 +1,4 @@
-# 14. An update is a command on each machine
+# 15. An update is a command on each machine
 
 Status: accepted, December 2026
 
