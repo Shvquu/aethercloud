@@ -17,4 +17,5 @@ others and take the next number.
 | [10](0010-dashboard-as-static-files.md) | The dashboard is a static export, served by the controller |
 | [11](0011-persistent-servers-stay.md) | Persistent servers are never replaced automatically |
 | [12](0012-libraries-on-github-pages.md) | The libraries are in a Maven repository on GitHub Pages |
+| [13](0013-installation-with-one-command.md) | One command downloads a release and runs its installers |
 | [14](0014-updates-on-each-machine.md) | An update is a command on each machine, not a button in the dashboard |

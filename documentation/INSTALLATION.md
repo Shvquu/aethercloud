@@ -4,6 +4,7 @@ AETHER has two programs. The **controller** manages the network and serves the d
 is what AETHER calls a machine with Minecraft servers or proxies. Both can share a machine, and more root servers can join at any time.
 
 - [Requirements](#requirements)
+- [One command](#one-command)
 - [Controller](#controller)
 - [First sign-in](#first-sign-in)
 - [HTTPS](#https)
@@ -39,9 +40,39 @@ The installers set up Java and PostgreSQL. Where the system has no package of th
 
 Root servers connect to the controller, never the other way round, so a root server needs no open port for AETHER itself.
 
+## One command
+
+On Debian or Ubuntu, this installs the latest release:
+
+```sh
+curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash
+```
+
+The machine gets the controller with its dashboard and PostgreSQL, and becomes the first root server. Continue with the [first sign-in](#first-sign-in).
+
+To add another machine, choose **Roots → Add root** in the dashboard and run this on it. It asks for the token from the dashboard:
+
+```sh
+curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash -s -- --controller cloud.example.com:7420
+```
+
+| Option | |
+| --- | --- |
+| `--controller HOST:PORT` | Only make this machine a root server of that controller |
+| `--token TOKEN` | Token for `--controller`, instead of the question |
+| `--controller-only` | Install the controller, but do not make this machine a root server |
+| `--advertise HOST:PORT` | Address under which other root servers reach this controller. Players also use this host for proxies on this machine. Set it if the machine is behind a router or has a name |
+| `--with-redis` | Also install Redis |
+| `--version VERSION` | This release instead of the latest. New root servers should not have a newer one than the controller |
+
+The script downloads the archives of the release from GitHub, compares them with `SHA256SUMS`, and runs the installers from the sections below, so the
+result is the same. It asks for administrator rights with `sudo`. If something fails, correct it and run it again; what is already there stays. On a machine
+that has AETHER it changes nothing, see [Upgrades](#upgrades). To read it before you run it, open
+[the address](https://shvquu.github.io/aethercloud/install.sh) or [the source](../scripts/get.sh).
+
 ## Controller
 
-Download `aether-controller-<version>.tar.gz` and `SHA256SUMS` from the
+For a PostgreSQL of your own, or without the script: download `aether-controller-<version>.tar.gz` and `SHA256SUMS` from the
 [releases](https://github.com/Shvquu/aethercloud/releases), or [build them](DEVELOPMENT.md#releases). Then:
 
 ```sh

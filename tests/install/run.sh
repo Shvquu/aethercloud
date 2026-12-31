@@ -44,18 +44,26 @@ docker run -d --name "$name" --hostname cloud --privileged --cgroupns=private --
 until_true 60 '[[ $(systemctl is-system-running) =~ running|degraded ]]'
 # The ZIP archive holds the same files as the tar.gz archives, which the container images are built from.
 on 'cd /root && unzip -q /dist/aether-[0-9]*.zip && mv aether-[0-9]*/controller aether-[0-9]*/node .'
+# The same addresses as on GitHub, for get.sh.
+on 'mkdir -p /releases/latest /releases/download && ln -s /dist /releases/latest/download && ln -s /dist "/releases/download/v$(cat /root/controller/VERSION)"'
+# As people run it: through a pipe, from an account that may use sudo.
+on 'useradd --create-home owner && echo "owner ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/owner && chmod 0440 /etc/sudoers.d/owner'
+get() { docker exec -i -u owner -w /home/owner -e "AETHER_RELEASES=${RELEASES:-file:///releases}" "$name" bash -s -- "$@" < "$here/../../scripts/get.sh"; }
 
-step "Installing the controller"
-on 'cd /root/controller && ./install.sh --with-redis --advertise 127.0.0.1:7420'
+step "Refusing a damaged download"
+on 'v=$(cat /root/controller/VERSION) && mkdir -p /damaged/latest/download "/damaged/download/v$v" && cp /dist/SHA256SUMS /damaged/latest/download/ \
+    && echo damaged > "/damaged/download/v$v/aether-controller-$v.tar.gz"'
+{ RELEASES=file:///damaged get || true; } 2>&1 | tee /dev/stderr | grep -q "checksum is wrong"
+on '[ ! -e /opt/aether ]'
+
+step "Installing everything with one command"
+get --with-redis --advertise 127.0.0.1:7420
 on 'aether login --url http://127.0.0.1:7400 -u admin < /var/lib/aether-controller/initial-admin-password'
-
-step "Installing the node agent"
-on 'aether --json root register local --ports 25565-25600 | jq -r .token > /root/token && test -s /root/token'
-on 'cd /root/node && ./install.sh --controller 127.0.0.1:7420 --token-file /root/token'
 until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
 if [ -n "${SOFTWARE:-}" ]; then
     on 'printf "\nsoftware:\n  local-directory: /software\n" >> /etc/aether/node.yml && systemctl restart aether-node'
 fi
+get | grep "already installed"
 
 step "Starting a Velocity proxy"
 on 'cat > /root/proxy.yml' <<'YAML'
