@@ -8,8 +8,8 @@ the controller, and it can do only what the signed-in account may do.
 The controller installer sets it up on the controller's machine. For another machine, take `aether-cli-<version>` from the releases page,
 unpack it and put its `bin` directory on the `PATH`. It needs Java 21 or newer. Windows uses `aether.bat` from the zip archive.
 
-On the controller's machine, `sudo aether update` [upgrades](INSTALLATION.md#upgrades) the whole installation, including the command line. A command line of its own is
-replaced by unpacking the new archive.
+On the controller's machine, `sudo aether update` [upgrades](INSTALLATION.md#upgrades) the whole installation, including the command line, and `sudo aether tunnel start`
+makes the dashboard [reachable from everywhere](INSTALLATION.md#cloudflare-tunnel). A command line of its own is replaced by unpacking the new archive.
 
 ## Sign in
 
@@ -254,5 +254,15 @@ Manage API tokens.
 | `aether token create NAME` | Create an API token and print it once<br>`--scope SCOPE` Permission such as instances.read or *; repeat it for several<br>`--allow-ip ADDRESS` Address or CIDR range that may use it<br>`--expires-in-days DAYS` |
 | `aether token list` | List API tokens |
 | `aether token revoke ID` | Revoke an API token at once |
+
+### aether tunnel
+
+Make the dashboard reachable through Cloudflare, without an open port.
+
+| Command | |
+| --- | --- |
+| `aether tunnel start` | Start the tunnel. Without options it gets a random address, which changes with every start. Needs root, for example with sudo<br>`--hostname NAME` Use this name of a domain that you have at Cloudflare. Prints a link to sign in with<br>`--token` Use a tunnel that you created in Cloudflare's dashboard. Asks for its token, or reads it from standard input |
+| `aether tunnel status` | Show whether the tunnel is connected, and the address of the dashboard |
+| `aether tunnel stop` | Stop the tunnel. Needs root, for example with sudo |
 
 <!-- end generated reference -->

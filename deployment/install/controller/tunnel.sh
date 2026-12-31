@@ -41,7 +41,8 @@ addresses() {
 }
 
 status() {
-    if ! systemctl is-active --quiet aether-tunnel; then
+    # Not "is-active": while it cannot connect, it is started again and again.
+    if ! systemctl is-enabled --quiet aether-tunnel 2> /dev/null; then
         say "There is no tunnel. The dashboard can be reached only from this machine. To start one: sudo aether tunnel start"
         return 1
     fi
