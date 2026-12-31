@@ -55,9 +55,9 @@ class LookTest {
         when(proxy.getAllPlayers()).thenReturn(List.of(player));
         var config = mock(ProxyConfig.class);
         when(proxy.getConfiguration()).thenReturn(config);
-        var here = registered("Game-1");
+        var here = registered("Game-1").getServerInfo();
         var connection = mock(ServerConnection.class);
-        when(connection.getServerInfo()).thenReturn(here.getServerInfo());
+        when(connection.getServerInfo()).thenReturn(here);
         when(player.getCurrentServer()).thenReturn(Optional.of(connection));
     }
 
