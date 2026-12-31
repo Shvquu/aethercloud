@@ -10,7 +10,6 @@ import cloud.aether.controller.database.Root;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.ToDoubleBiFunction;
-import java.util.function.ToIntFunction;
 
 /**
  * Chooses the root for an instance: first every hard requirement is checked, then the remaining roots are scored.
@@ -79,6 +78,9 @@ public final class Scheduler {
         var rejected = new ArrayList<String>();
         Candidate best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
+        long fewestPeers = Long.MAX_VALUE;
+        // Several proxies exist so that one root can fail. The load of a moment must not put them on the same one.
+        boolean peersFirst = group.type().isProxy() && group.placement().spread();
         for (var candidate : candidates) {
             if (onlyRoot != null && !candidate.root().id().equals(onlyRoot)) {
                 continue;
@@ -89,9 +91,11 @@ public final class Scheduler {
                 continue;
             }
             double score = score(group, needs, candidate);
-            if (score > bestScore) {
+            long peers = peersFirst ? peers(group, candidate) : 0;
+            if (peers < fewestPeers || peers == fewestPeers && score > bestScore) {
                 best = candidate;
                 bestScore = score;
+                fewestPeers = peers;
             }
         }
         return new Decision(best == null ? null : best.root(), rejected);
@@ -155,6 +159,10 @@ public final class Scheduler {
         return references.stream().anyMatch(r -> r.equals(root.id()) || r.equalsIgnoreCase(root.name()));
     }
 
+    private static long peers(GroupSpec group, Candidate c) {
+        return c.instances().stream().filter(i -> i.group().equals(group.name())).count();
+    }
+
     private double score(GroupSpec group, Needs needs, Candidate c) {
         double memory = 1 - (double) (c.allocatedMemoryMb() + needs.ramMb()) / c.allocatableMemoryMb();
         double cpuAllocation = 1 - (c.allocatedCpu() + needs.cpu()) / c.allocatableCpu();
@@ -165,8 +173,7 @@ public final class Scheduler {
         double network = usage == null ? 0.5 : 1 - Math.min(1, (usage.rxBytesPerSecond() + usage.txBytesPerSecond()) / 125_000_000.0);
         double score = 0.35 * memory + 0.15 * cpuAllocation + 0.2 * cpuIdle + 0.05 * disk + 0.05 * network;
         if (group.placement().spread()) {
-            ToIntFunction<Candidate> peers = x -> (int) x.instances().stream().filter(i -> i.group().equals(group.name())).count();
-            score += 0.4 / (1 + peers.applyAsInt(c));
+            score += 0.4 / (1 + peers(group, c));
         }
         // Ten points of administrator priority outweigh a completely idle root.
         score += c.root().priority() * 0.12;

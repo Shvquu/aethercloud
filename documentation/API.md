@@ -306,7 +306,7 @@ Other messages:
 | You send | Answer |
 |---|---|
 | `{"type": "subscribe", "events": […]}` | `{"type": "subscribed", "events": […]}`. Replaces the previous subscription |
-| `{"type": "console", "instance": "Lobby-1", "enabled": true}` | `{"type": "console", "instanceId": "srv_…", "enabled": true}`, then `ConsoleLines` events. At most 8 per connection; needs `instances.console` |
+| `{"type": "console", "instance": "Lobby-1", "enabled": true}` | `{"type": "console", "instanceId": "srv_…", "enabled": true}`, then `ConsoleLines` events. The answer comes when the stream has begun: load the log after it, and no line is missing. At most 8 per connection; needs `instances.console` |
 | `{"type": "ping"}` | `{"type": "pong"}` |
 | something invalid | `{"type": "error", "message": "…"}` |
 
