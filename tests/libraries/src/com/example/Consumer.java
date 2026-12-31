@@ -1,8 +1,6 @@
 package com.example;
 
 import cloud.aether.api.model.GroupBuilder;
-import cloud.aether.api.model.GroupSpec;
-import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.bridge.api.AetherAPI;
 import cloud.aether.module.AetherModule;
 import cloud.aether.module.ModuleContext;
@@ -10,21 +8,12 @@ import cloud.aether.module.testing.TestModuleContext;
 import cloud.aether.proxy.api.AetherProxyAPI;
 import cloud.aether.sdk.AetherClient;
 
-import java.util.concurrent.CompletableFuture;
-
 /** Uses every library that is meant to be added directly, as a program outside of this repository does. */
 public final class Consumer implements AetherModule {
     record Config(String greeting) {
     }
 
     private String greeting;
-
-    /** Everything a plugin needs for PlayerAPI, ServerAPI and GroupAPI comes with the bridge or proxy API. */
-    static CompletableFuture<GroupSpec> openArena(AetherAPI aether) {
-        aether.getPlayerAPI().broadcastToGroup("Lobby", PlayerMessage.title("<gold>Arena", "opens now"));
-        aether.getServerAPI().create("Arena");
-        return aether.getGroupAPI().edit("Arena", group -> group.instances(2, 8).maintenance(false).message("kicked", "<red>Game over"));
-    }
 
     @Override
     public void onEnable(ModuleContext context) {

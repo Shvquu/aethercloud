@@ -17,7 +17,8 @@ Your plugins, modules and programs use AETHER through these libraries. They are 
 | a module for the controller | `aether-module-api` | [DEVELOPMENT.md](DEVELOPMENT.md#modules) |
 
 All of them have the group `cloud.aether` and need Java 21. AETHER provides the two APIs for plugins and the module API while your code runs, so they do
-not belong in your jar: use `compileOnly` or `provided`. [PlayerAPI, ServerAPI and GroupAPI](BRIDGE.md#playerapi-serverapi-and-groupapi) come with each of them. The SDK is part of your program.
+not belong in your jar: use `compileOnly` or `provided`. [PlayerAPI, ServerAPI and GroupAPI](BRIDGE.md#playerapi-serverapi-and-groupapi) come with each of them. The two APIs for plugins bring only
+AETHER's own classes: a library that you need, such as one for JSON, is yours to add. The SDK is part of your program.
 
 ## Gradle
 
