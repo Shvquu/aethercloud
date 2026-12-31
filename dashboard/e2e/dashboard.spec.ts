@@ -279,7 +279,8 @@ test("publishes the proxies in DNS and leaves other records alone", async ({ pag
   await page.getByRole("button", { name: "Add application" }).click();
   await page.getByLabel("Name", { exact: true }).fill("edge");
   await page.getByRole("button", { name: "Save and apply" }).click();
-  await expect(page.getByRole("row", { name: /edge\.example\.com:25565/ })).toContainText("203.0.113.10:");
+  // The scheduler decides which of the two roots the proxies run on, and both can be on the same one.
+  await expect(page.getByRole("row", { name: /edge\.example\.com:25565/ })).toContainText(/203\.0\.113\.[12]0:11\d{3}/);
 
   await page.getByRole("tab", { name: "DNS policies" }).click();
   await network.getByRole("button", { name: /Actions for/ }).click();

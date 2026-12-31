@@ -16,4 +16,5 @@ The first version.
 - **Cloudflare module** for DNS and Spectrum, with a dry run and protection for records of others.
 - **Modules**: an interface for extensions of the controller.
 - **Libraries** for plugins, modules and programs in a public Maven repository, for Gradle and Maven without a token.
+- **License**: MIT.
 - **Installers** for Debian and Ubuntu with upgrades that undo themselves on failure, backups and restore, and container images.
