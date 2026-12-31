@@ -1,0 +1,8 @@
+{
+  "id": "test-permissions",
+  "name": "Permissions for tests",
+  "version": "1",
+  "authors": ["AETHER"],
+  "dependencies": [],
+  "main": "cloud.aether.e2e.permissions.PermissionsPlugin"
+}
