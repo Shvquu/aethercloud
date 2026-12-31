@@ -183,6 +183,13 @@ class ApiTest {
         assertThat(call(admin, "GET", "/roots?region=EU", null).body()).hasSize(1);
         assertThat(call(admin, "GET", "/roots?region=us", null).body()).isEmpty();
         assertThat(call(admin, "GET", "/nodes", null).status()).isEqualTo(200);
+        assertThat(call(admin, "POST", "/nodes", "{\"name\":\"us-1\"}").text("token")).isNotBlank();
+        var node = call(admin, "GET", "/nodes", null).body().valueStream().filter(n -> n.toString().contains("us-1")).findFirst().orElseThrow().path("id").asString();
+        assertThat(call(admin, "DELETE", "/nodes/" + node, null).status()).isEqualTo(204);
+        assertThat(call(admin, "GET", "/roots/us-1", null).status()).isEqualTo(404);
+        assertThat(call(admin, "POST", "/proxy-groups", "{\"name\":\"Proxy\",\"type\":\"VELOCITY\"}").status()).isEqualTo(201);
+        assertThat(call(admin, "GET", "/proxy-groups/Proxy/endpoints?region=eu", null).body()).isEmpty();
+        assertThat(call(admin, "GET", "/proxy-groups/Proxy/endpoints?strategy=nonsense", null).status()).isEqualTo(400);
         assertThat(call(admin, "GET", "/roots/eu-1/statistics?range=nonsense", null).status()).isEqualTo(400);
         assertThat(call(admin, "POST", "/groups", GROUP.formatted("Lobby")).status()).isEqualTo(201);
         assertThat(call(admin, "POST", "/groups", GROUP.formatted("Lobby")).status()).isEqualTo(409);

@@ -1,6 +1,7 @@
 package cloud.aether.controller.core;
 
 import cloud.aether.api.model.CreateInstanceRequest;
+import cloud.aether.api.model.ClientOrigin;
 import cloud.aether.api.model.GroupSpec;
 import cloud.aether.api.model.HardwareInfo;
 import cloud.aether.api.model.InstanceKind;
@@ -44,6 +45,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -460,6 +462,45 @@ class LifecycleTest {
         nodes.crash(onA);
         core.backends().run();
         assertThat(nodes.backends.get(b.node().id()).snapshot().backends()).noneMatch(x -> x.instanceId().equals(onA.id()));
+    }
+
+    @Test
+    void ordersProxiesForExternalLoadBalancers() {
+        for (var name : List.of("frankfurt", "new-york", "sydney")) {
+            addRoot(name);
+        }
+        var position = Map.of("frankfurt", new double[] {50.1, 8.7}, "new-york", new double[] {40.7, -74.0}, "sydney", new double[] {-33.9, 151.2});
+        position.forEach((name, p) -> core.roots().update(name, Json.read("{\"region\":\"" + name + "\",\"latitude\":" + p[0] + ",\"longitude\":" + p[1]
+            + "}", RootRequest.class)));
+        var proxy = "\"type\":\"VELOCITY\",";
+        core.groups().create(InstanceKind.PROXY, Json.read("{\"name\":\"Backup\"," + proxy + "\"minServers\":1,\"maxServers\":1}", GroupSpec.class));
+        core.groups().create(InstanceKind.PROXY, Json.read("{\"name\":\"Proxy\"," + proxy + "\"minServers\":3,\"maxServers\":3,"
+            + "\"routing\":{\"strategy\":\"least-connections\",\"fallbackGroups\":[\"Backup\"]}}", GroupSpec.class));
+        eventuallyRunning("Proxy", 3);
+        eventuallyRunning("Backup", 1);
+        core.roots().update("sydney", Json.read("{\"priority\":10}", RootRequest.class));
+        Function<String, List<String>> order = strategy -> core.proxies().endpoints("Proxy", strategy, new ClientOrigin("sydney", 48.0, 2.0)).stream()
+            .map(e -> e.root()).toList();
+        var at = members("Proxy").stream().collect(java.util.stream.Collectors.toMap(i -> core.view().view(i).rootName(), i -> i));
+        players.put(at.get("frankfurt").id(), 30);
+        players.put(at.get("new-york").id(), 10);
+        players.put(at.get("sydney").id(), 20);
+        tick();
+        assertThat(order.apply(null)).as("the strategy of the group").containsExactly("new-york", "sydney", "frankfurt");
+        assertThat(order.apply("geographic")).containsExactly("frankfurt", "new-york", "sydney");
+        assertThat(core.proxies().endpoints("Proxy", "geographic", new ClientOrigin("sydney", null, null)).getFirst().root()).isEqualTo("sydney");
+        assertThat(order.apply("priority").getFirst()).isEqualTo("sydney");
+        assertThat(order.apply("health").getFirst()).isEqualTo("new-york");
+        assertThat(java.util.stream.IntStream.range(0, 3).mapToObj(i -> order.apply("round-robin").getFirst()).distinct()).hasSize(3);
+        assertThatThrownBy(() -> order.apply("nonsense")).hasMessageContaining("least-connections");
+        core.proxies().register("reverse", (usable, origin) -> usable.reversed());
+        assertThat(order.apply("reverse")).hasSize(3);
+        // A proxy that is lost, drained or full is not offered; without any proxy the fallback group takes over.
+        nodes.lose(core.view().requireRoot("new-york"));
+        clock.advance(60);
+        assertThat(order.apply(null)).doesNotContain("new-york");
+        core.groups().setMaintenance(InstanceKind.PROXY, "Proxy", true);
+        assertThat(core.proxies().endpoints("Proxy", null, null)).allMatch(e -> e.group().equals("Backup"));
     }
 
     @Test

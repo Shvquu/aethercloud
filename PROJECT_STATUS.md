@@ -6,8 +6,8 @@
 | 2 Controller and node | done |
 | 3 Server management | done |
 | 4 API and CLI | done |
-| 5 Minecraft integrations | in progress |
-| 6 Dashboard | open |
+| 5 Minecraft integrations | done |
+| 6 Dashboard | in progress |
 | 7 Cloudflare | open |
 | 8 Advanced features | open |
 | 9 Production readiness | open |
