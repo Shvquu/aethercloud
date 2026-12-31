@@ -10,6 +10,8 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 - **Backups of persistent servers**: by hand or on a schedule, while players are on the server, in the dashboard, with `aether backup`, the REST API and the SDK. A backup is checked before it is restored, the files it replaces are
   backed up first, and it stays when its server is deleted. Archives can lie on another disk or a network share, see [NODE.md](documentation/NODE.md#backups-of-persistent-servers). Upgrade the nodes, too.
 - **Updates with one command**: `sudo aether update` on the controller and `sudo aether-node update` on root servers download the newest release, check it and install it. Release 1.0.0 needs `upgrade.sh` of the new release once more.
+- **Consoles with screen**: `sudo aether-node screen Lobby-1` on a root server opens the console of a server in GNU Screen, to read along and to type commands. Leaving it with Ctrl-A, D does not touch the server, see
+  [NODE.md](documentation/NODE.md#consoles-with-screen). Servers have a session from their next start with the new agent.
 - **Persistence can be switched** while a group has servers. Switched on, running servers keep the files they have. Switched off, their files are moved to `discarded` on the root before the next start, never deleted. Upgrade the node agents to use it.
 
 - **Proxies: tab list, server list, maintenance and messages** are settings of the groups, in the dashboard, the command line and the API, and change without a restart. Texts above and below

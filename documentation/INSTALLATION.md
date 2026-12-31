@@ -321,7 +321,7 @@ Without a common directory, copy the files by hand from `/var/lib/aether-node/in
 
 The programs need only Linux and Java, but the installers know only Debian and Ubuntu. On others, do by hand what they do:
 
-1. Install Java 21 (and 25 on root servers with Minecraft 26.1 or newer) and create the users `aether-controller` or `aether-node`, with
+1. Install Java 21 (and 25 on root servers with Minecraft 26.1 or newer), on root servers `screen` if you want [consoles in the terminal](NODE.md#consoles-with-screen), and create the users `aether-controller` or `aether-node`, with
    `/var/lib/aether-controller` or `/var/lib/aether-node` as home directory that only they can read.
 2. Unpack the release to `/opt/aether/controller` or `/opt/aether/node`. Link `/opt/aether/dashboard` to `controller/dashboard`,
    `/opt/aether/plugins` to `node/plugins`, and copy `controller/modules` to `/opt/aether/modules`.

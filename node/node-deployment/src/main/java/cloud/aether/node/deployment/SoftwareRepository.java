@@ -183,7 +183,7 @@ public final class SoftwareRepository {
             command.addAll(ServerProcess.UTF8_ARGUMENTS);
             command.addAll(arguments);
             command.addAll(List.of("-Dpaperclip.patchonly=true", "-jar", jar.toAbsolutePath().toString()));
-            var process = ServerProcess.launch(new ServerProcess.Launch(command, runtime, console, Map.of()));
+            var process = ServerProcess.launch(new ServerProcess.Launch(command, runtime, console, null, Map.of()));
             try {
                 var exit = process.onExit().get(10, TimeUnit.MINUTES);
                 if (exit.exitCode() != 0) {
