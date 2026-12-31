@@ -67,7 +67,7 @@ fi
 
 step "A name of one's own"
 on 'command -v python3 > /dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 > /dev/null 2>&1'
-on 'systemd-run --quiet --unit cloudflare-api --property StandardOutput=file:/root/calls python3 /cloudflare-api.py'
+on 'systemd-run --quiet --unit cloudflare-api --property StandardOutput=append:/root/calls python3 /cloudflare-api.py'
 # What the sign-in in a browser gives.
 on '{ echo "-----BEGIN ARGO TUNNEL TOKEN-----"
       printf "{\"zoneID\":\"zone\",\"accountID\":\"account\",\"apiToken\":\"secret\"}" | base64 -w 64
@@ -96,7 +96,7 @@ token=$(printf '{"a":"account","t":"11111111-2222-4333-8444-555555555555","s":"%
 on "echo nonsense | aether tunnel start --token 2>&1 || true" | grep "not the token"
 on "echo 'sudo cloudflared service install $token' | AETHER_TUNNEL_TIMEOUT=6 aether tunnel start --token 2>&1 || true" | grep "does not connect"
 on "[ \"\$(cat /var/lib/aether-tunnel/token)\" = '$token' ] && [ \"\$(stat -c '%U %a' /var/lib/aether-tunnel/token)\" = 'aether-tunnel 600' ]"
-on "! grep -F '$token' /etc/aether/tunnel.env && ! pgrep -af cloudflared | grep -F '$token'"
+on "! grep -F '$token' /etc/aether/tunnel.env && ! pgrep -a cloudflared | grep -F '$token'"
 on 'journalctl -u aether-tunnel -o cat | grep "Starting tunnel tunnelID=11111111-2222-4333-8444-555555555555"'
 
 step "Upgrading, and stopping the tunnel"
