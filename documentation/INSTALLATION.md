@@ -204,7 +204,23 @@ should run on during an upgrade of the agent. All data is in the volumes `aether
 
 ## Upgrades
 
-Read [CHANGELOG.md](../CHANGELOG.md), unpack the new release, and run on the controller first, then on each root server:
+Read [CHANGELOG.md](../CHANGELOG.md). Then one command downloads the newest release and installs it, first on the controller, then on each root server:
+
+```sh
+sudo aether update               # on the controller
+sudo aether-node update          # on each root server
+```
+
+If controller and node agent share a machine, either command upgrades both. It compares the downloads with `SHA256SUMS` before it changes anything.
+
+| Option | |
+| --- | --- |
+| `--check` | Only show whether there is a newer release. Works without `sudo` |
+| `--to VERSION` | Install this release instead of the newest one, for example a pre-release or the one before |
+| `--no-backup` | Do not save a backup of the controller first |
+
+Release 1.0.0 does not have the command yet, and some machines cannot reach GitHub. There, download and unpack the new release as for the
+[installation](#controller), and run its script. The result is the same:
 
 ```sh
 sudo ./upgrade.sh

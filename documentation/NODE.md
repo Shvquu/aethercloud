@@ -20,6 +20,7 @@ systemctl status aether-node
 journalctl -u aether-node -f          # or from anywhere: aether node logs NAME
 sudo systemctl restart aether-node    # servers keep running; or: aether node restart NAME
 aether root info NAME
+sudo aether-node update               # installs the newest release; servers keep running
 ```
 
 `aether-node enroll --controller HOST:PORT` joins a cloud. It needs a token, which `aether root register` and `aether root enroll` print.
