@@ -4,7 +4,7 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
-Nothing yet.
+- **One command** installs everything on Debian or Ubuntu: `curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash`. It works with release 1.0.0, too.
 
 ## 1.0.0 (31 December 2026)
 

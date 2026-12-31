@@ -25,3 +25,5 @@ fi
 
 ./gradlew publishAllPublicationsToDirectoryRepository "-Pversion=$version" "-Paether.libraries=$directory"
 cp scripts/libraries.html "$directory/index.html"
+# The same address also has the installation with one command.
+cp scripts/get.sh "$directory/install.sh"
