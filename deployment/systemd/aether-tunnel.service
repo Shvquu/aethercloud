@@ -11,6 +11,7 @@ Group=aether-tunnel
 EnvironmentFile=/etc/aether/tunnel.env
 # Without braces, so that systemd makes several arguments of the variable, or none.
 ExecStart=/usr/bin/env cloudflared --config /var/lib/aether-tunnel/config.yml tunnel $AETHER_TUNNEL_ARGUMENTS
+SyslogIdentifier=cloudflared
 Restart=always
 RestartSec=10
 TimeoutStopSec=40

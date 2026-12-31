@@ -59,9 +59,10 @@ if [ -z "${OFFLINE:-}" ]; then
     addresses=$(curl -fsS -H "Authorization: Bearer $token" "$address/api/v1/audit" | jq -r '.items[].ip | select(. != null)' | sort -u)
     [ -n "$addresses" ]
     [[ $addresses != *127.0.0.1* ]]
-    # Live events.
-    curl -sS --http1.1 --max-time 5 -o /dev/null -D - -H "Authorization: Bearer $token" -H "Connection: Upgrade" -H "Upgrade: websocket" \
-        -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" "$address/api/v1/ws" 2> /dev/null | grep "101"
+    # Live events. The connection stays open, so curl always ends with a timeout.
+    answer=$(curl -sS --http1.1 --max-time 5 -o /dev/null -D - -H "Authorization: Bearer $token" -H "Connection: Upgrade" -H "Upgrade: websocket" \
+        -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" "$address/api/v1/ws" 2> /dev/null || true)
+    grep "101" <<< "$answer"
 fi
 
 step "A name of one's own"
