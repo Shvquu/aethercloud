@@ -49,19 +49,22 @@ if [ -z "${OFFLINE:-}" ]; then
     on 'aether tunnel start'
     address=$(on 'aether tunnel status' | grep -o 'https://.*')
     echo "$address"
-    # A resolver may remember for a while that the new name did not exist.
-    until_true 180 "curl -fsS --max-time 10 $address/api/v1/system/health"
-    [[ $(curl -fsS "$address/") == *"<html"* ]]
-    # Through the address, as from another computer. The machine may ask another resolver than this script, which learns the name later.
-    until_true 180 "on 'curl -fsS --max-time 10 $address/api/v1/system/health'"
+    # A resolver may remember for a while that the new name did not exist, and the next question may reach another resolver.
+    # So the first answer is used for everything that follows.
+    until_true 180 "curl -4 -fsS --max-time 10 -o /dev/null -w '%{remote_ip}' $address/api/v1/system/health > $context/ip"
+    host=${address#https://}
+    on "echo '$(cat "$context/ip") $host' >> /etc/hosts"
+    outside() { curl -sS --resolve "$host:443:$(cat "$context/ip")" "$@"; }
+    [[ $(outside -f "$address/") == *"<html"* ]]
+    # Through the address, as from another computer.
     on "aether login --url $address -u admin < /var/lib/aether-controller/initial-admin-password"
     token=$(on "aether --json token create tunnel-test --scope '*' | jq -r .token")
     # The controller sees who the visitor is, not only the tunnel.
-    addresses=$(curl -fsS -H "Authorization: Bearer $token" "$address/api/v1/audit" | jq -r '.items[].ip | select(. != null)' | sort -u)
+    addresses=$(outside -f -H "Authorization: Bearer $token" "$address/api/v1/audit" | jq -r '.items[].ip | select(. != null)' | sort -u)
     [ -n "$addresses" ]
     [[ $addresses != *127.0.0.1* ]]
     # Live events. The connection stays open, so curl always ends with a timeout.
-    answer=$(curl -sS --http1.1 --max-time 5 -o /dev/null -D - -H "Authorization: Bearer $token" -H "Connection: Upgrade" -H "Upgrade: websocket" \
+    answer=$(outside --http1.1 --max-time 5 -o /dev/null -D - -H "Authorization: Bearer $token" -H "Connection: Upgrade" -H "Upgrade: websocket" \
         -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" "$address/api/v1/ws" 2> /dev/null || true)
     grep "101" <<< "$answer"
 fi
@@ -106,7 +109,7 @@ on '/root/controller/upgrade.sh --no-backup'
 on 'aether tunnel stop'
 on '! pgrep cloudflared && ! systemctl is-enabled aether-tunnel'
 on 'curl -fsS http://127.0.0.1:7400/api/v1/system/health'
-if [ -z "${OFFLINE:-}" ] && curl -fsS --max-time 10 "$address/api/v1/system/health"; then
+if [ -z "${OFFLINE:-}" ] && outside -f --max-time 10 "$address/api/v1/system/health"; then
     echo "The random address still works" >&2
     exit 1
 fi
