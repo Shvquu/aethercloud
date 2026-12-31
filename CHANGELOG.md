@@ -4,6 +4,8 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
+- **Notifications**: players with the permission `aether.notify` see in the chat when a server starts or stops. The texts can be changed, see [VELOCITY.md](documentation/VELOCITY.md#notifications).
+- Fixed: while a node agent restarted, its proxies forgot the servers of the network for a moment, and players could not join.
 - **One command** installs everything on Debian or Ubuntu: `curl -fsSL https://shvquu.github.io/aethercloud/install.sh | bash`. It works with release 1.0.0, too.
 - **Backups of persistent servers**: by hand or on a schedule, while players are on the server, in the dashboard, with `aether backup`, the REST API and the SDK. A backup is checked before it is restored, the files it replaces are
   backed up first, and it stays when its server is deleted. Archives can lie on another disk or a network share, see [NODE.md](documentation/NODE.md#backups-of-persistent-servers). Upgrade the nodes, too.

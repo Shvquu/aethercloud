@@ -260,10 +260,7 @@ public final class LinkClient implements AutoCloseable {
 
     private Dispatcher<Connection> dispatcher() {
         return new Dispatcher<Connection>()
-            .onEvent(Backends.Snapshot.class, (c, m) -> {
-                backends.apply(m);
-                handler.backendsChanged(backends.snapshot());
-            })
+            .onEvent(Backends.Snapshot.class, (c, m) -> accept(m))
             .onEvent(Backends.Delta.class, (c, m) -> {
                 if (backends.apply(m)) {
                     handler.backendsChanged(backends.snapshot());
@@ -288,10 +285,15 @@ public final class LinkClient implements AutoCloseable {
     }
 
     private void resync(Connection connection) {
-        connection.request(new LinkMessages.QueryServers(), Backends.Snapshot.class).thenAccept(snapshot -> {
+        connection.request(new LinkMessages.QueryServers(), Backends.Snapshot.class).thenAccept(this::accept);
+    }
+
+    /** An agent that has just started knows no servers until the controller has answered. That does not mean that there are none. */
+    private void accept(Backends.Snapshot snapshot) {
+        if (snapshot.revision() >= 0) {
             backends.apply(snapshot);
             handler.backendsChanged(backends.snapshot());
-        });
+        }
     }
 
     /** Waits up to {@code timeout} for pending player events and ends the connection. For the shutdown of a server only. */
