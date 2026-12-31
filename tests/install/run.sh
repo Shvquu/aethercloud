@@ -107,6 +107,15 @@ on '! /root/controller/restore.sh /root/damaged.tar.gz --yes'
 until_true 60 '[[ $(aether --json root list | jq -r ".[0].status") == ONLINE ]]'
 echo "The data is still there."
 
-step "Stopping the machine properly"
-docker stop -t 100 "$name" > /dev/null
+step "Restarting the machine"
+on 'aether --json proxy list | jq -r ".[0].name" > /root/proxy && : > /var/lib/aether-node/logs/node.log'
+# systemd shuts down on this signal; the one of "docker stop" only makes it read its configuration again.
+docker kill --signal SIGRTMIN+3 "$name" > /dev/null
+[ "$(timeout 120 docker wait "$name")" != 137 ]
+docker start "$name" > /dev/null
+until_true 60 'systemctl is-active aether-controller aether-node'
+on 'grep "Stopping all servers" /var/lib/aether-node/logs/node.log && grep "$(cat /root/proxy) is STOPPED" /var/lib/aether-node/logs/node.log'
+until_true 120 '[[ $(aether --json proxy list | jq -r ".[0].state") == RUNNING ]]'
+echo "The proxy was stopped properly and runs again."
+
 echo "Passed on $image."

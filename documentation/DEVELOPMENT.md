@@ -38,7 +38,7 @@ To try things, `./gradlew :tests:e2e:stack` starts a controller, two nodes and s
 | `tests/e2e` | Controller, agents and servers as real processes that speak the real protocols: placement, crashes, lost roots, restarts, players through real Velocity proxies, Cloudflare against a simulated API |
 | `./gradlew compatibilityCheck` | Compiles both plugins against every supported version of Paper and Velocity, and checks that the released jar links to each |
 | `dashboard/e2e` | The dashboard in a browser, including accessibility |
-| `tests/install/run.sh ubuntu:24.04` | Installs, upgrades, backs up and restores in a fresh machine (a container with systemd) |
+| `tests/install/run.sh ubuntu:24.04` | Installs, upgrades, backs up, restores and restarts a fresh machine (a container with systemd) |
 | `tests/install/docker.sh` | The same for the container images |
 
 | Variable | |
