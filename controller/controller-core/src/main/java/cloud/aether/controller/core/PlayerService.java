@@ -98,7 +98,7 @@ public final class PlayerService {
         return service.send(proxy, new NodeMessages.SendPlayer(proxy.id(), player.uuid(), target.name(), null), Void.class);
     }
 
-    /** Moves a player to a server of a group. Their proxy chooses it by the strategy of the group; one of version 1.0 uses the emptiest. */
+    /** Moves a player to a server of a group. Their proxy chooses it by the strategy of the group; one before version 1.2 uses the emptiest. */
     public CompletableFuture<Void> sendToGroup(PlayerView player, String group) {
         var emptiest = instances.findByGroup(group).stream().filter(i -> i.kind() == InstanceKind.SERVER && i.state() == InstanceState.RUNNING)
             .min(Comparator.comparing(Instance::maintenance).thenComparing(i -> on(i).size()).thenComparing(Instance::name))

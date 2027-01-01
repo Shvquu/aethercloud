@@ -80,7 +80,7 @@ For the SDK, leave out the `scope`. The stand-in for tests of a module is `aethe
 `VERSION` is the number of a [release](https://github.com/Shvquu/aethercloud/releases) without the `v`, such as `1.0.0`. Use the version of your network or an older one: newer
 versions of AETHER [keep what the libraries offer](DEVELOPMENT.md#changes-to-the-database-protocol-and-api).
 
-To try what is not released yet, use the version in [`gradle.properties`](../gradle.properties), such as `1.1.0-SNAPSHOT`. It is replaced after each change of the
+To try what is not released yet, use the version in [`gradle.properties`](../gradle.properties), such as `1.2.0-SNAPSHOT`. It is replaced after each change of the
 branch `main` that passes all tests. Gradle and Maven look for a new one once a day, or at once with `--refresh-dependencies` and `-U`.
 
 Without the repository, `./gradlew publishToMavenLocal -Pversion=1.0.0` builds the libraries for your own machine.

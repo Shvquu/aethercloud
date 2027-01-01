@@ -255,9 +255,9 @@ export interface Group {
   variables: Record<string, string>;
   startupTimeoutSeconds?: number;
   stopTimeoutSeconds?: number;
-  /** Missing on controllers before 1.1. */
+  /** Missing on controllers before 1.2. */
   backup?: { intervalHours: number; time: string; keep: number; exclude: string[] };
-  /** This and the following are missing on controllers before 1.1. */
+  /** This and the following are missing on controllers before 1.2. */
   kickAtMaintenance?: boolean;
   messages?: Record<string, string>;
   /** Only for proxy groups. */
