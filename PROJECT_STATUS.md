@@ -1,6 +1,6 @@
 # Project status
 
-Last update: 31 December 2026. Released: [1.0.0](https://github.com/Shvquu/aethercloud/releases/tag/v1.0.0). In development: 1.1.0-SNAPSHOT.
+Last update: 1 January 2027. Released: [1.1.0](https://github.com/Shvquu/aethercloud/releases/tag/v1.1.0). In development: 1.2.0-SNAPSHOT.
 
 ## Completed milestones
 
@@ -56,7 +56,7 @@ None at the moment.
 | Player connections through real Velocity 3.4 and 4.4 | pass |
 | Dashboard in Chrome with accessibility checks | pass |
 | Installing, upgrading, backup and restore on Ubuntu 22.04 and 24.04, Debian 12 and 13; container images | pass |
-| Release 1.0.0: built from the tag, installed on a fresh Ubuntu 24.04, archives and images published | pass |
+| Releases 1.0.0 and 1.1.0: built from the tag, installed on a fresh Ubuntu 24.04, archives and images published | pass |
 | Libraries used from a Gradle and a Maven project | pass |
 | Dashboard through a real Cloudflare Tunnel with a random address, on Ubuntu 24.04 and Debian 13. Not tested: a tunnel with a Cloudflare account | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |

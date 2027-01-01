@@ -127,7 +127,7 @@ public final class NodeMain implements Runnable {
                 return 0;
             }
             var session = screens.find(name).orElseThrow(() -> AetherException.conflict("There is no console of '" + name
-                + "' on this machine. 'aether-node screen' lists all. Servers started by version 1.0 get one with their next start"));
+                + "' on this machine. 'aether-node screen' lists all. Servers started before version 1.2 get one with their next start"));
             return screens.attach(session);
         }
     }

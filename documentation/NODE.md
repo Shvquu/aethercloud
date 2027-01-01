@@ -61,7 +61,7 @@ sudo -u aether-node SCREENDIR=/var/lib/aether-node/screens screen -x Lobby-1
 
 In a container: `docker compose -f node.compose.yml exec node /opt/aether/node/bin/aether-node screen Lobby-1`.
 
-The installer installs `screen`. If it is missing, run `sudo apt-get install screen`, and the sessions appear within a minute. Servers that were started by an agent of version 1.0 get
+The installer installs `screen`. If it is missing, run `sudo apt-get install screen`, and the sessions appear within a minute. Servers that were started by an agent before version 1.2 get
 theirs with their next start. Commands typed here are not in the [audit log](SECURITY.md#audit-log).
 
 ## Restart, shutdown and failure
@@ -154,7 +154,7 @@ started, but never scaled, moved or replaced by themselves, because that would m
   `?setFilesAside=true` in the API. Scheduled backups end with it: the dashboard does that by itself, in a file set `backup.interval-hours` to 0. Existing backups stay.
 
 To bring a world back, switch the group on again, stop the server, copy the files from `discarded` into `instances/<id>` with the owner
-`aether-node`, and start it. Agents of version 1.0 cannot do this for servers that are running: [upgrade](INSTALLATION.md#upgrades) them first.
+`aether-node`, and start it. Agents before version 1.2 cannot do this for servers that are running: [upgrade](INSTALLATION.md#upgrades) them first.
 
 ## Backups of persistent servers
 
