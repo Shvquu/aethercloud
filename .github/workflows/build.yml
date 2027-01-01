@@ -32,6 +32,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Download Velocity for the network tests
         run: scripts/download-velocity.sh 3.4.0-SNAPSHOT 4.4.2-SNAPSHOT
+      - name: Install screen for the tests of consoles
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq screen
       - run: ./gradlew build dist --continue
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

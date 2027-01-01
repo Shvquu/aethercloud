@@ -7,6 +7,7 @@ import cloud.aether.api.model.InstanceState;
 import cloud.aether.api.model.NodeStatus;
 import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.Instance;
+import cloud.aether.node.process.ConsoleScreens;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,36 @@ class ClusterTest {
     }
 
     @Test
+    void pluginsUseTheApisWithThePermissionsOfTheirGroup() throws Exception {
+        cluster.addNode("eu");
+        cluster.addNode("us");
+        lobby(1);
+        cluster.group(InstanceKind.SERVER, "{\"name\":\"Admin\",\"minecraftVersion\":\"26.3\",\"minServers\":1,\"pluginPermissions\":[\"groups.*\",\"players.*\"]," + SMALL + "}");
+        cluster.group(InstanceKind.PROXY, "{\"name\":\"Proxy\",\"type\":\"VELOCITY\",\"minServers\":1," + SMALL + "}");
+        var lobby = cluster.awaitRunning("Lobby", 1).getFirst();
+        var admin = cluster.awaitRunning("Admin", 1).getFirst();
+        var proxy = cluster.awaitRunning("Proxy", 1).getFirst();
+        cluster.core.instances().command(proxy, "join Alex Lobby-1").join();
+        cluster.await(() -> cluster.core.players().count() == 1);
+
+        console(lobby, "groups", "answer Plugins on servers of group 'Lobby' need the permission 'groups.read'");
+        console(admin, "groups", "answer [");
+        console(admin, "tell welcome", "answer 1");
+        cluster.await(() -> cluster.log(proxy).contains("show Alex welcome"));
+        console(admin, "transfer Alex Lobby", "answer transferred");
+        assertThat(cluster.log(proxy)).contains("send Alex to group Lobby such as Lobby-1");
+        console(admin, "minimum Lobby 2", "answer Lobby 2");
+        cluster.awaitRunning("Lobby", 2);
+        console(admin, "minimum Nothing 2", "answer Group 'Nothing' does not exist");
+    }
+
+    /** Runs a line and waits until the console shows a line with this beginning. */
+    private void console(Instance instance, String line, String answer) throws InterruptedException {
+        cluster.core.instances().command(instance, line).join();
+        cluster.await(() -> cluster.log(instance).stream().anyMatch(l -> l.startsWith(answer)));
+    }
+
+    @Test
     void recoversFromCrashesAndStopsCleanly() throws Exception {
         cluster.addNode("eu");
         lobby(1);
@@ -130,10 +161,13 @@ class ClusterTest {
         assertThat(after.id()).isEqualTo(before.id());
         assertThat(after.crashes()).isZero();
         assertThat(pid(after)).isEqualTo(pid);
-        // The agent has lost the console input, so this goes through the plugin.
+        // The input of the console outlives the agent that opened it.
         cluster.await(() -> cluster.core.state().stats(after.id()).filter(s -> s.heapMaxMb() > 0).isPresent());
         cluster.core.instances().command(after, "hello again").join();
         cluster.await(() -> cluster.log(after).contains("unknown command hello again"));
+        if (ConsoleScreens.isInstalled()) {
+            assertThat(new ConsoleScreens(cluster.nodeDirectory("eu").resolve("screens")).sessions()).extracting(ConsoleScreens.Session::name).containsExactly("Survival-1");
+        }
         cluster.core.instances().stop(after, false);
         cluster.await(() -> cluster.members("Survival").getFirst().state() == InstanceState.STOPPED);
         assertThat(ProcessHandle.of(pid).filter(ProcessHandle::isAlive)).isEmpty();

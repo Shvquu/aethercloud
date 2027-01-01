@@ -46,7 +46,7 @@ distributions.main {
                 filePermissions { unix("rwxr-xr-x") }
             }
         }
-        into("systemd") { from(layout.settingsDirectory.file("deployment/systemd/aether-controller.service")) }
+        into("systemd") { from(layout.settingsDirectory.dir("deployment/systemd")) { include("aether-controller.service", "aether-tunnel.service") } }
         into("config") { from(layout.settingsDirectory.file("deployment/examples/controller.yml")) }
         from(layout.settingsDirectory.file("deployment/install/common.sh"))
         from(layout.settingsDirectory.file("deployment/install/update.sh")) { filePermissions { unix("rwxr-xr-x") } }

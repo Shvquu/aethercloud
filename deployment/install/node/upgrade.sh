@@ -8,6 +8,7 @@ bundle=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 require_root
 [ -e "$AETHER_HOME/node" ] || fail "The node agent is not installed on this machine. Use ./install.sh"
 ensure_java 21
+ensure_screen
 from=$(cat "$AETHER_HOME/node/VERSION")
 say "Upgrading the node agent from $from to $(cat "$bundle/VERSION")"
 

@@ -16,7 +16,7 @@ How AETHER protects a network, what it leaves to you, and how to report a weakne
 ## Checklist
 
 1. Change the first password and delete the file `initial-admin-password`.
-2. Serve the dashboard [through HTTPS only](INSTALLATION.md#https).
+2. Serve the dashboard [through HTTPS only](INSTALLATION.md#https), or through a [Cloudflare Tunnel](INSTALLATION.md#cloudflare-tunnel). With a tunnel, Cloudflare can read what goes through it, including passwords.
 3. Set the [firewall](#firewall) on every machine.
 4. Give each person an account of their own, with the smallest role that is enough, and each program its own token with few permissions,
    an expiry date and, if possible, fixed addresses.
@@ -29,7 +29,7 @@ How AETHER protects a network, what it leaves to you, and how to report a weakne
 | Port | Allow |
 | --- | --- |
 | 7420 on the controller | The addresses of your root servers |
-| 443 on the controller | People who use the dashboard |
+| 443 on the controller | People who use the dashboard. Nobody if they use a [Cloudflare Tunnel](INSTALLATION.md#cloudflare-tunnel) |
 | 7400 on the controller | Nobody from outside; it listens on 127.0.0.1 |
 | 5432, 6379 | Only the controllers |
 | Ports of proxies | Everyone |
@@ -89,7 +89,7 @@ Behind a web server, the controller sees the address of a client only if `securi
   nodes.
 - A node accepts orders only from the controller it was enrolled with, and none from one that is no longer the leader.
 - Orders are fixed operations such as "start this server". There is none that runs a shell command. Console commands go to the
-  input of the server, and arguments never pass through a shell.
+  input of the server, and arguments are never interpreted by a shell.
 - Downloads are checked against the SHA-256 that PaperMC publishes, and templates against that of the controller. PurpurMC publishes only MD5 sums, which
   detect damage but not a determined attacker; the connection itself is HTTPS.
 
@@ -105,6 +105,10 @@ trust, or servers of other people, on roots of their own, chosen with `placement
 Every server and proxy gets a token of its own for the connection to its agent, in a file only for its user. A plugin cannot speak for another server that way.
 [Messages](BRIDGE.md#messages-between-servers) can be sent by every plugin of the network.
 
+Plugins can control the cloud as far as [`plugin-permissions`](BRIDGE.md#permissions-of-plugins) of their group allows. By default they can only see players and servers.
+The controller checks each call. Because servers on a root are not separated, count with a harmful plugin having the permissions of all groups on its root. `groups.write` and
+`instances.console` are as good as control over all root servers: give them only to groups whose plugins you trust, and keep those on roots of their own.
+
 ## Secrets
 
 | Secret | Where |
@@ -114,6 +118,7 @@ Every server and proxy gets a token of its own for the connection to its agent, 
 | Key of the controller | `node-tls.p12` in the same place, optionally with a password (`nodes.keystore-password`) |
 | Key of a node | `identity.json` in its data directory |
 | Database password | `/etc/aether/database-password` |
+| Key of a Cloudflare Tunnel | `/var/lib/aether-tunnel` |
 
 All these files can be read only by the user of the service. The API never returns a secret; it says only that one is set. Logs and the
 audit log contain none.
@@ -130,8 +135,12 @@ sudo systemctl start aether-controller
 ## Audit log
 
 Every change is recorded with account or token, address, time, endpoint and result, including changes that were refused, and sign-ins. Console
-commands are recorded with their text, because they change servers; so do not type passwords into a console. The log can be read with
+commands are recorded with their text, because they change servers; so do not type passwords into a console. Commands typed on a root server with
+[`aether-node screen`](NODE.md#consoles-with-screen) are not recorded; that needs root rights there. The log can be read with
 `audit.read`, not changed through the API, and is kept for a year (`cluster.retention.audit-days`).
+
+Changes by plugins are recorded with the name of their server, those by modules with the id of the module. Sending players and showing them messages is
+not, because plugins do that all the time.
 
 ## Personal data
 

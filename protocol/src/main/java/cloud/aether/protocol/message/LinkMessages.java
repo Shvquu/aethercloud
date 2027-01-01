@@ -1,7 +1,10 @@
 package cloud.aether.protocol.message;
 
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.protocol.Messages.Name;
+import tools.jackson.databind.JsonNode;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -63,12 +66,23 @@ public final class LinkMessages {
     public record Command(String command) {
     }
 
+    /** @param group when not null, the proxy chooses a server of this group; one that does not know the field uses {@code server} */
     @Name("link.send-player")
-    public record SendPlayer(UUID uuid, String server) {
+    public record SendPlayer(UUID uuid, String server, String group) {
     }
 
     @Name("link.kick-player")
     public record KickPlayer(UUID uuid, String reason) {
+    }
+
+    /** Shows a message to players who are connected to the instance. Those who are not are left out. */
+    @Name("link.show-message")
+    public record ShowMessage(List<UUID> players, PlayerMessage message) {
+    }
+
+    /** A plugin asks the controller for something, see {@link cloud.aether.protocol.CloudCalls}. Answered with a {@link NodeMessages.CloudResult}. */
+    @Name("link.call")
+    public record CloudCall(String operation, JsonNode arguments) {
     }
 
     /** Asks the node for its current view of the network. Answered with a {@link Backends.Snapshot}. */

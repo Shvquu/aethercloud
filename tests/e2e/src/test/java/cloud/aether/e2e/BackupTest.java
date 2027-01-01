@@ -90,7 +90,7 @@ class BackupTest {
         assertThat(backup.note()).isEqualTo("before the event");
         assertThat(backup.version()).isEqualTo("26.3");
         assertThat(backup.sizeBytes()).isEqualTo(Files.size(archive(backup)));
-        assertThat(cluster.log(server)).containsSubsequence("[12:00:00 INFO]: Automatic saving is now disabled", "[12:00:00 INFO]: Saved the game",
+        assertThat(cluster.log(server)).containsSubsequence("[12:00:00 INFO]: Automatic saving is now disabled", "[12:00:00 INFO]: System chat: Saved the game",
             "[12:00:00 INFO]: Automatic saving is now enabled");
         assertThat(current(server).state()).as("it kept running").isEqualTo(InstanceState.RUNNING);
 

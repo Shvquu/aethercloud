@@ -149,7 +149,9 @@ AETHER creates one application per policy, updates its origins, and deletes it w
 
 ## Cloudflare Tunnel
 
-A tunnel can make the dashboard and the API reachable without an open port on the controller. It is independent of this module, and it does not carry Minecraft connections of ordinary clients. Install `cloudflared` on the controller machine as [Cloudflare describes](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/), point it to `http://127.0.0.1:7400`, and add the address of the machine that runs it to `security.trusted-proxies` of the controller, see [CONFIGURATION.md](CONFIGURATION.md). If you manage the public host name yourself, a `CNAME` policy with the target `<tunnel id>.cfargotunnel.com`, the purpose *Dashboard* and Cloudflare's HTTP proxy does it.
+A tunnel makes the dashboard and the API reachable without an open port on the controller. It works without this module: `sudo aether tunnel start`, see [INSTALLATION.md](INSTALLATION.md#cloudflare-tunnel). It does not carry Minecraft connections of ordinary clients.
+
+`aether tunnel start --hostname NAME` also creates the DNS record. If you create the tunnel yourself and want AETHER to manage its record, a `CNAME` policy with the target `<tunnel id>.cfargotunnel.com`, the purpose *Dashboard* and Cloudflare's HTTP proxy does it.
 
 ## Module settings
 

@@ -22,7 +22,8 @@ import java.util.Map;
 /** The {@code aether} command. */
 @Command(name = "aether", description = "Controls an AETHER cloud", versionProvider = Main.Version.class, synopsisSubcommandLabel = "COMMAND",
     subcommands = {AccountCommands.Token.class, RootCommand.class, NodeCommand.class, GroupCommand.class, ServerCommand.class,
-        ProxyCommand.class, BackupCommand.class, TemplateCommand.class, PlayerCommand.class, ModuleCommand.class})
+        ProxyCommand.class, BackupCommand.class, TemplateCommand.class, PlayerCommand.class, ModuleCommand.class,
+        TunnelCommand.class})
 public final class Main implements Runnable {
     static final class Version implements CommandLine.IVersionProvider {
         @Override
@@ -269,7 +270,10 @@ public final class Main implements Runnable {
         if (noBackup) {
             arguments.add("--no-backup");
         }
-        return Update.run(Update.script(), arguments);
+        return MachineScript.run(MachineScript.find("update.sh"), arguments, """
+            This works on a machine where install.sh has installed the controller, and on root servers as 'aether-node update'.
+            In a container, pull the new image instead. For the command line alone, download the new release:
+            https://github.com/Shvquu/aethercloud/releases/latest""");
     }
 
     @Command(description = "Print the completion script for bash and zsh, for example: source <(aether completion)")

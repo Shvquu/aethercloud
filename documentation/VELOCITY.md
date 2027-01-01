@@ -10,8 +10,13 @@ It uses only the public API of Velocity. Each release is checked against Velocit
 - [Hosts](#hosts)
 - [Several proxies](#several-proxies)
 - [When a proxy stops](#when-a-proxy-stops)
+- [Maintenance](#maintenance)
+- [Server list](#server-list)
+- [Tab list](#tab-list)
+- [Messages](#messages)
 - [Player forwarding](#player-forwarding)
 - [Commands and permissions](#commands-and-permissions)
+- [Notifications](#notifications)
 - [Settings](#settings)
 - [API for plugins](#api-for-plugins)
 
@@ -94,6 +99,95 @@ game a second or two. That needs Minecraft 1.20.5 or newer in the player's game,
 players are disconnected with `message.restart`. When a proxy or its root *fails*, its players lose the connection and join again through
 one of the others.
 
+## Maintenance
+
+| | Command | Who cannot join | Players who are there |
+| --- | --- | --- | --- |
+| The network | `aether proxy group maintenance Proxy on` | Everyone, on the proxies of this group | are disconnected |
+| A server group | `aether group maintenance BedWars on` | Everyone, on the servers of this group | are moved to the fallback groups of the group, then the initial groups. Without a free place there, they are disconnected |
+| One server | In the dashboard, or `PATCH /servers/{id}` of the [API](API.md) | Everyone, on this server | stay |
+
+`off` ends it. The dashboard and the API can do the same. With `kick-at-maintenance: false` in the group, players who are there can stay. Players with
+`aether.maintenance.bypass` can always join and stay. Each case has its own [message](#messages).
+
+If there are several proxy groups, each has its own maintenance.
+
+## Server list
+
+`proxy.motd` of the proxy group is what players see before they join, and `proxy.maintenance-motd` takes its place during maintenance of the proxy
+group. With several entries, one is chosen each time. A change is effective at once, without a restart.
+
+```yaml
+name: Proxy
+type: VELOCITY
+proxy:
+  motd:
+    - first-line: "<gradient:aqua:blue><bold>My network</bold></gradient>"
+      second-line: "<gray>Minecraft 1.21 to 26.3"
+      hover: ["<yellow>play.example.com", "<gray>We are happy to see you"]
+  maintenance-motd:
+    - first-line: "<red>We are in maintenance"
+      second-line: "<gray>Back at eight"
+      version: "<red>Maintenance"
+```
+
+| | |
+| --- | --- |
+| `first-line`, `second-line` | The two lines, as [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/). `<online>`, `<max>` and `<proxy>` are replaced |
+| `hover` | Lines that appear when the mouse is over the number of players |
+| `version` | A text in place of the number of players. The game shows it with a crossed out connection, but players can join as usual |
+
+Without `motd`, `motd` in `properties` of the group or a template decides, as in any Velocity proxy. Without `maintenance-motd`, the text
+`ping.maintenance` of the [settings](#settings) is shown.
+
+## Tab list
+
+Texts above and below the list of players:
+
+```yaml
+proxy:
+  tablist:
+    interval-seconds: 5
+    pages:
+      - header: "<aqua><bold>My network</bold><newline><gray>You are on <white><server>"
+        footer: "<gray><online> of <max> players online, <ping> ms"
+      - header: "<aqua><bold>My network</bold><newline><gray>You are on <white><server>"
+        footer: "<gray>discord.example.com"
+```
+
+`<player>`, `<server>`, `<group>`, `<proxy>`, `<online>`, `<max>` and `<ping>` are replaced. The numbers are renewed every `interval-seconds`, 5 by
+default. With several pages, the next one is shown then, on all proxies at the same time. Without pages, the tab list is left to the servers. If a plugin on
+a server sets it as well, the two replace each other in turn, so use only one of them.
+
+## Messages
+
+`messages` of a group replaces texts that players get. They are [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/), and changes are
+effective at once.
+
+```yaml
+name: BedWars
+minecraft-version: 1.21.11
+messages:
+  maintenance: "<yellow>We are building new maps. Have fun in the lobby!"
+  moved: "<gray><from> has ended. You are on <server> now."
+  kicked: "<red>You left <server>:</red> <reason>"
+```
+
+| Name | When | Replaced | In a server group |
+| --- | --- | --- | --- |
+| `maintenance` | In a proxy group: the network is in maintenance. In a server group: this group is | `<server>` in a server group | yes |
+| `server-maintenance` | A server or its group is in maintenance, and the group has no `maintenance` message | `<server>` | |
+| `moved` | A server stopped or crashed, and the player is on another one | `<server>` the new one, `<from>` the previous one | yes |
+| `kicked` | A server kicked the player, who is on another one now | `<server>` the previous one, `<target>` the new one, `<reason>` | yes |
+| `no-server` | There is no server for the player | | |
+| `unavailable` | The server or group that the player asked for cannot be reached | `<server>` | |
+| `already-there` | `/hub` in the lobby | | |
+| `restart` | The proxy stops and cannot hand the player over | | |
+| `server-started` | A server is running, for players with [`aether.notify`](#notifications) | `<server>` | |
+| `server-stopped` | A server is not running any more, for the same players | `<server>` | |
+
+The text of the server group comes first, then the one of the proxy group, then `message.<name>` of the [settings](#settings).
+
 ## Player forwarding
 
 Velocity's modern forwarding is turned on for all proxies and servers, with a secret that AETHER generated for your network. Servers thus
@@ -110,18 +204,40 @@ every server and proxy, so whoever may read those can see it, see [SECURITY.md](
 `aether.maintenance.bypass` lets a player join what is in maintenance. Permissions come from a permissions plugin on the proxy, such as
 LuckPerms.
 
+## Notifications
+
+Players with the permission `aether.notify` get a message in the chat, wherever they are in the network, when a server
+
+- **starts**: it is running and players can join it, or
+- **stops**: on purpose, because it is no longer needed, after a crash, or because its root failed.
+
+A restart shows as both. What already runs when a proxy starts is not announced, and proxies are not announced at all.
+
+With LuckPerms on the proxy, `/lpv group team permission set aether.notify true` gives it to the group `team`.
+
+`server-started` and `server-stopped` in the [messages](#messages) of the proxy group replace the texts. An empty one turns that message off:
+
+```yaml
+name: Proxy
+type: VELOCITY
+messages:
+  server-started: "<gray>[<green>+</green>] <server>"
+  server-stopped: ""
+```
+
 ## Settings
 
+Texts are best set in the [group](#messages), where they take effect at once. What is below them and the other settings are in
 `plugins/aether-proxy/aether-proxy.properties`, read at the start. Put it into a template to change it for a group.
 
 | Setting | Default | |
 | --- | --- | --- |
 | `hub.commands` | `hub, lobby` | Empty turns the commands off |
 | `ping.network-players` | `true` | Show the players of the whole network in the server list instead of those of this proxy |
-| `ping.maintenance` | a text | Server list during maintenance of the proxy group. Empty keeps the normal one |
-| `message.maintenance`, `message.server-maintenance`, `message.no-server`, `message.moved`, `message.kicked`, `message.already-there`, `message.unavailable`, `message.restart` | texts | [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/), with `<server>` and `<reason>` where they make sense |
+| `ping.maintenance` | a text | Server list during maintenance of the proxy group without `maintenance-motd`. Empty keeps the normal one |
+| `message.maintenance`, `message.server-maintenance`, `message.no-server`, `message.moved`, `message.kicked`, `message.already-there`, `message.unavailable`, `message.restart`, `message.server-started`, `message.server-stopped` | texts | Used where no group has such a [message](#messages) |
 
-Other settings of `velocity.toml` go into `properties` of the group, such as `motd` or `advanced.compression-level`, or into a template. AETHER sets
+Other settings of `velocity.toml` go into `properties` of the group, such as `advanced.compression-level`, or into a template. AETHER sets
 `bind` and player forwarding itself.
 
 ## API for plugins
@@ -141,3 +257,6 @@ aether.registerStrategy("party", (candidates, request) -> candidates.stream()
 ```
 
 The strategy must be registered on every proxy. A group whose strategy a proxy does not know uses `lowest-players` there.
+
+`getPlayerAPI()`, `getServerAPI()` and `getGroupAPI()` control the whole network, see [BRIDGE.md](BRIDGE.md#playerapi-serverapi-and-groupapi). What plugins on the
+proxies may do is `plugin-permissions` of the proxy group.

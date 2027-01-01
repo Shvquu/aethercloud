@@ -1,5 +1,6 @@
 package com.example;
 
+import cloud.aether.api.model.GroupBuilder;
 import cloud.aether.bridge.api.AetherAPI;
 import cloud.aether.module.AetherModule;
 import cloud.aether.module.ModuleContext;
@@ -25,6 +26,7 @@ public final class Consumer implements AetherModule {
         check(module.greeting.equals("hello"), "module API");
         check(!AetherAPI.isAvailable(), "bridge API");
         check(AetherProxyAPI.class.isInterface(), "proxy API");
+        check(GroupBuilder.server("Arena", "26.3").instances(1, 4).build().maxServers() == 4, "group builder");
         try (var client = AetherClient.builder().url("http://localhost:1").token("none").build()) {
             check(client.servers() != null, "SDK");
         }

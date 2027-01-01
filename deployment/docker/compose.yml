@@ -31,12 +31,28 @@ services:
       AETHER_CONTROLLER_DATABASE__PASSWORD: ${DATABASE_PASSWORD}
       AETHER_CONTROLLER_NODES__ADVERTISE: ${ADVERTISE:?Set ADVERTISE in .env}
       AETHER_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # The addresses that Docker gives to containers and to this machine. Only they reach port 7400.
+      AETHER_CONTROLLER_SECURITY__TRUSTED_PROXIES: ${TRUSTED_PROXIES:-[172.16.0.0/12, 192.168.0.0/16]}
     ports:
-      # The dashboard, for this machine only. Put a web server with HTTPS in front, see documentation/INSTALLATION.md.
+      # The dashboard, for this machine only. Put a web server with HTTPS in front or use the tunnel below, see documentation/INSTALLATION.md.
       - "127.0.0.1:7400:7400"
       - "7420:7420"
     volumes:
       - controller:/var/lib/aether-controller
+
+  # The dashboard through Cloudflare, without an open port: docker compose --profile tunnel up -d
+  # The address is random and in the log of this container. With TUNNEL_TOKEN, it is the one of your own tunnel.
+  tunnel:
+    image: ${CLOUDFLARED_IMAGE:-cloudflare/cloudflared:latest}
+    profiles: [tunnel]
+    restart: unless-stopped
+    depends_on:
+      controller:
+        condition: service_started
+    command: tunnel --no-autoupdate ${TUNNEL_TOKEN:+run}
+    environment:
+      TUNNEL_URL: http://controller:7400
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
 
 volumes:
   database:

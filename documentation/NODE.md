@@ -6,6 +6,7 @@ reports to the controller. It connects to the controller by itself, so a root se
 [Installation](INSTALLATION.md#root-servers) · [Settings](CONFIGURATION.md#node-agent) · [How it works](ARCHITECTURE.md#node)
 
 - [Everyday commands](#everyday-commands)
+- [Consoles with screen](#consoles-with-screen)
 - [Restart, shutdown and failure](#restart-shutdown-and-failure)
 - [Files](#files)
 - [Addresses and limits](#addresses-and-limits)
@@ -21,6 +22,7 @@ systemctl status aether-node
 journalctl -u aether-node -f          # or from anywhere: aether node logs NAME
 sudo systemctl restart aether-node    # servers keep running; or: aether node restart NAME
 aether root info NAME
+sudo aether-node screen Lobby-1        # console of a server on this machine
 sudo aether-node update               # installs the newest release; servers keep running
 ```
 
@@ -30,6 +32,37 @@ sudo aether-node update               # installs the newest release; servers kee
 | --- | --- |
 | 75 | A restart was requested by the controller. systemd starts it again |
 | 78 | Not enrolled, or the configuration is wrong. systemd does not start it again |
+
+## Consoles with screen
+
+Every running server and proxy has a session of GNU Screen on its root server, with its own name:
+
+```sh
+sudo aether-node screen            # names of all sessions on this machine
+sudo aether-node screen Lobby-1    # open the console of Lobby-1
+```
+
+| Key | |
+| --- | --- |
+| Ctrl-A, then D | Leave the console. The server keeps running |
+| Ctrl-A, then Esc | Scroll with the arrow keys and Page Up; Esc again ends it |
+| Arrow up | Earlier commands |
+
+You see the last 1,000 lines and everything new, and what you type goes to the server, one command per line. Several people can open the same console, and the
+one in the dashboard keeps working. Ctrl-C does nothing. The server does not run inside of the session: if you end the session, only the window is gone, and a new one is there within
+a minute. When the server stops, its session ends too.
+
+The sessions belong to the user `aether-node`. To use `screen` itself, for example in scripts, name the user and the directory:
+
+```sh
+sudo -u aether-node SCREENDIR=/var/lib/aether-node/screens screen -ls
+sudo -u aether-node SCREENDIR=/var/lib/aether-node/screens screen -x Lobby-1
+```
+
+In a container: `docker compose -f node.compose.yml exec node /opt/aether/node/bin/aether-node screen Lobby-1`.
+
+The installer installs `screen`. If it is missing, run `sudo apt-get install screen`, and the sessions appear within a minute. Servers that were started by an agent of version 1.0 get
+theirs with their next start. Commands typed here are not in the [audit log](SECURITY.md#audit-log).
 
 ## Restart, shutdown and failure
 
@@ -51,7 +84,8 @@ of its console are kept in a crash report.
 | | |
 | --- | --- |
 | `instances/<id>` | Working directory of a server or proxy |
-| `consoles` | What servers print |
+| `consoles` | What servers print (`.log`), and the named pipes they read commands from (`.in`) |
+| `screens` | Sockets of the [screen sessions](#consoles-with-screen) |
 | `software` | Downloaded jars, checked by their SHA-256 |
 | `templates` | Your templates with the storage `NODE_LOCAL` |
 | `backups` | [Backups of persistent servers](#backups-of-persistent-servers), unless `backups-directory` names another place |

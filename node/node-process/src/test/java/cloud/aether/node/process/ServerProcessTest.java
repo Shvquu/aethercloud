@@ -39,11 +39,15 @@ class ServerProcessTest {
     Path directory;
 
     private ServerProcess launch(ConsoleFile console) throws Exception {
+        return launch(console, directory.resolve("console.in"));
+    }
+
+    private ServerProcess launch(ConsoleFile console, Path input) throws Exception {
         var source = Files.writeString(directory.resolve("Echo.java"), SOURCE);
         var command = new java.util.ArrayList<>(List.of(JavaRuntimes.discover(List.of()).executable(21).toString()));
         command.addAll(ServerProcess.UTF8_ARGUMENTS);
         command.add(source.toString());
-        return ServerProcess.launch(new ServerProcess.Launch(command, directory, console.path(), Map.of("AETHER_TEST", "yes")));
+        return ServerProcess.launch(new ServerProcess.Launch(command, directory, console.path(), input, Map.of("AETHER_TEST", "yes")));
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
@@ -75,13 +79,32 @@ class ServerProcessTest {
         var console = new ConsoleFile(directory.resolve("console.log"), 1_000_000);
         var process = launch(console);
         await(() -> !console.tail(1).isEmpty());
-        assertThat(ServerProcess.adopt(process.pid(), process.startedAt().minusSeconds(60))).as("a reused id").isEmpty();
-        var adopted = ServerProcess.adopt(process.pid(), Instant.ofEpochMilli(process.startedAt().toEpochMilli())).orElseThrow();
-        assertThat(adopted.writeLine("x")).isFalse();
+        var input = directory.resolve("console.in");
+        assertThat(ServerProcess.adopt(process.pid(), process.startedAt().minusSeconds(60), input)).as("a reused id").isEmpty();
+        var adopted = ServerProcess.adopt(process.pid(), Instant.ofEpochMilli(process.startedAt().toEpochMilli()), input).orElseThrow();
+        assertThat(adopted.writeLine("still here")).isTrue();
+        await(() -> console.tail(1).equals(List.of("got still here")));
         adopted.terminate();
         assertThat(adopted.onExit().get(10, TimeUnit.SECONDS).exitCode()).isNull();
         assertThat(console.tail(1)).as("shutdown hooks ran").containsExactly("saved");
-        assertThat(ServerProcess.adopt(process.pid(), process.startedAt())).isEmpty();
+        assertThat(ServerProcess.adopt(process.pid(), process.startedAt(), input)).isEmpty();
+        assertThat(adopted.writeLine("late")).isFalse();
+    }
+
+    @Test
+    void adoptsProcessesOfAgentsWithoutNamedPipes() throws Exception {
+        var console = new ConsoleFile(directory.resolve("console.log"), 1_000_000);
+        var process = launch(console, null);
+        await(() -> !console.tail(1).isEmpty());
+        assertThat(process.writeLine("x")).isTrue();
+        assertThat(process.input()).isEmpty();
+        // Left behind by another start: nobody reads it.
+        var input = directory.resolve("console.in");
+        assertThat(new ProcessBuilder("mkfifo", input.toString()).start().waitFor()).isZero();
+        var adopted = ServerProcess.adopt(process.pid(), process.startedAt(), input).orElseThrow();
+        assertThat(adopted.input()).isEmpty();
+        assertThat(adopted.writeLine("x")).isFalse();
+        adopted.kill();
     }
 
     @Test

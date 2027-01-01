@@ -257,6 +257,31 @@ export interface Group {
   stopTimeoutSeconds?: number;
   /** Missing on controllers before 1.1. */
   backup?: { intervalHours: number; time: string; keep: number; exclude: string[] };
+  /** This and the following are missing on controllers before 1.1. */
+  kickAtMaintenance?: boolean;
+  messages?: Record<string, string>;
+  /** Only for proxy groups. */
+  proxy?: ProxyLook;
+  /** What plugins on the instances may do through PlayerAPI, ServerAPI and GroupAPI. */
+  pluginPermissions?: string[];
+}
+
+export interface Motd {
+  firstLine: string;
+  secondLine: string;
+  version?: string;
+  hover: string[];
+}
+
+export interface TablistPage {
+  header: string;
+  footer: string;
+}
+
+export interface ProxyLook {
+  tablist: { intervalSeconds?: number; pages: TablistPage[] };
+  motd: Motd[];
+  maintenanceMotd: Motd[];
 }
 
 export interface TemplateVersion {

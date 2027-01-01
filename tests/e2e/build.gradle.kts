@@ -31,6 +31,14 @@ val proxyPlugin = configurations.create("proxyPlugin") {
 }
 dependencies { proxyPlugin(project(mapOf("path" to ":proxy:proxy-velocity", "configuration" to "shadow"))) }
 
+// Gives a player of VelocityTest a permission, as a permissions plugin would.
+val permissionsPlugin = sourceSets.create("permissionsPlugin")
+dependencies { permissionsPlugin.compileOnlyConfigurationName(libs.velocity.api) }
+val permissionsJar = tasks.register<Jar>("permissionsJar") {
+    archiveBaseName.set("permissions")
+    from(permissionsPlugin.output)
+}
+
 // The bundled controller modules, laid out as in an installation.
 val bundledModules = configurations.create("bundledModules") {
     isCanBeConsumed = false
@@ -52,9 +60,11 @@ tasks.test {
     val plugin = objects.fileCollection().from(proxyPlugin)
     paths.values.forEach { inputs.files(it).withNormalizer(ClasspathNormalizer::class) }
     inputs.files(plugin).withNormalizer(ClasspathNormalizer::class)
+    val permissions = files(permissionsJar)
+    inputs.files(permissions).withNormalizer(ClasspathNormalizer::class)
     environment("AETHER_TEST_VELOCITY", providers.environmentVariable("AETHER_TEST_VELOCITY").getOrElse(""))
     jvmArgumentProviders.add {
-        paths.map { "-Dvelocity.${it.key}=${it.value.asPath}" } + "-Daether.proxyPlugin=${plugin.singleFile}"
+        paths.map { "-Dvelocity.${it.key}=${it.value.asPath}" } + "-Daether.proxyPlugin=${plugin.singleFile}" + "-Daether.permissionsPlugin=${permissions.singleFile}"
     }
 }
 

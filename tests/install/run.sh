@@ -79,13 +79,24 @@ if [ -z "${SOFTWARE:-}" ]; then
     on 'aether proxy logs Proxy-1 | grep -i "aether"'
 fi
 
+step "Opening its console with screen"
+# As someone types it: in a terminal, from an account that may use sudo. Ctrl-C has to be harmless, and Ctrl-A D leaves.
+console() {
+    docker exec -i -u owner "$name" bash -c '(sleep 5; printf "\003%s\r" "$1"; sleep 3; printf "\001d"; sleep 2) \
+        | TERM=xterm-unknown timeout 60 script -qec "stty rows 24 cols 120; sudo aether-node screen Proxy-1" /dev/null' - "$1"
+}
+until_true 90 '[[ $(aether-node screen) == Proxy-1 ]]'
+console aether-screen-test | tee /dev/stderr | grep "detached"
+on 'aether proxy logs Proxy-1 | grep "command does not exist"'
+on 'aether-node screen | grep -x Proxy-1 && [[ $(aether --json proxy list | jq -r ".[0].state") == RUNNING ]]'
+
 # A real server with a world: it runs, is backed up while it runs, and gets the world of the backup back.
 paper() {
     set -euo pipefail
     local version=$1 group=Paper-${1//./-} backup
     local server=$group-1
     running() { until_true "$1" "[[ \$(aether --json server info $server | jq -r .state) == RUNNING ]]"; }
-    console() { on "aether server command $server '$1'"; }
+    send() { on "aether server command $server '$1'"; }
     # The server keeps scoreboards in memory until it saves, so an objective shows whether the world was written before it was copied.
     objectives() {
         until_true 30 "aether server command $server 'scoreboard objectives list' && sleep 1 && aether server logs $server | tail -n 4 | grep 'objective(s): .*$1'"
@@ -95,9 +106,9 @@ paper() {
     running 300
     # Only the plugin inside of the server knows the ticks per second.
     until_true 60 "aether --json server info $server | jq -e '.stats.tps > 0'"
-    console "say AETHER install test"
+    send "say AETHER install test"
 
-    console "scoreboard objectives add before_backup dummy"
+    send "scoreboard objectives add before_backup dummy"
     objectives before_backup
     on "aether --json backup create $server --note 'install test'" > "$context/backup.json"
     jq -c '.[0] | {state, files, dataBytes, warnings}' "$context/backup.json"
@@ -105,7 +116,7 @@ paper() {
     backup=$(jq -r '.[0].id' "$context/backup.json")
     until_true 30 "aether server logs $server | grep 'Automatic saving is now enabled'"
 
-    console "scoreboard objectives add after_backup dummy"
+    send "scoreboard objectives add after_backup dummy"
     objectives after_backup
     on "aether server stop $server"
     until_true 60 "[[ \$(aether --json server info $server | jq -r .state) == STOPPED ]]"

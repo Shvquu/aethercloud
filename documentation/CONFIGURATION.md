@@ -178,7 +178,13 @@ replaces one. The API uses the same names in camel case, such as `minServers`. E
 | `backup.time` | `04:00` | Time of day from which the hours are counted, in the time zone of the controller |
 | `backup.keep` | `7` | Backups of each server to keep, besides those made by hand |
 | `backup.exclude` | `cache/**`, `libraries/**`, `versions/**`, `logs/**` | Files that are left out of backups, as patterns from the directory of the server |
-| `maintenance` | `false` | Only players with `aether.maintenance.bypass` may join |
+| `maintenance` | `false` | Only players with `aether.maintenance.bypass` may join. `aether group maintenance` and `aether proxy group maintenance` switch it |
+| `kick-at-maintenance` | `true` | When maintenance begins, players of a server group are moved to its fallback groups, and those of a proxy group are disconnected. `false`: they can stay |
+| `messages` | `{}` | Texts for players, see [VELOCITY.md](VELOCITY.md#messages) |
+| `plugin-permissions` | `[players.read, instances.read]` | What plugins on these servers may do through [PlayerAPI, ServerAPI and GroupAPI](BRIDGE.md#permissions-of-plugins) |
+| `proxy.tablist.pages` | `[]` | Only for proxy groups: texts above and below the list of players, see [VELOCITY.md](VELOCITY.md#tab-list) |
+| `proxy.tablist.interval-seconds` | `5` | How often its numbers are renewed and the next page is shown |
+| `proxy.motd`, `proxy.maintenance-motd` | `[]` | Only for proxy groups: texts for the [server list](VELOCITY.md#server-list) |
 | `priority` | `0` | When there is not enough room, groups with higher values come first |
 | `ports.start`, `ports.end` | range of the root | |
 | `jvm-args` | `[]` | More options for Java, beginning with `-X` or `-D`. Options that run other programs are refused |

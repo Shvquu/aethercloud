@@ -7,6 +7,7 @@ is what AETHER calls a machine with Minecraft servers or proxies. Both can share
 - [One command](#one-command)
 - [Controller](#controller)
 - [First sign-in](#first-sign-in)
+- [Cloudflare Tunnel](#cloudflare-tunnel)
 - [HTTPS](#https)
 - [Root servers](#root-servers)
 - [First servers and proxy](#first-servers-and-proxy)
@@ -33,7 +34,7 @@ The installers set up Java and PostgreSQL. Where the system has no package of th
 
 | Port | On | Open for |
 | --- | --- | --- |
-| 443 | Controller | People who use the dashboard, after you have set up [HTTPS](#https) |
+| 443 | Controller | People who use the dashboard, after you have set up [HTTPS](#https). Not needed with a [Cloudflare Tunnel](#cloudflare-tunnel) |
 | 7420 | Controller | Root servers. The connection is encrypted, and both sides prove who they are |
 | 25565, or the ports of your proxy groups | Root servers with proxies | Players |
 | 30000 to 30999, or the range of the root | Root servers with Minecraft servers | Root servers with proxies only, never everyone |
@@ -102,6 +103,7 @@ the internet.
 | `/var/lib/aether-controller` | Keys and template archives |
 | `aether-controller.service` | Runs as the user `aether-controller`. Log: `journalctl -u aether-controller` |
 | `/usr/local/bin/aether` | The [command line](CLI.md) |
+| `aether-tunnel.service` | Only with a [Cloudflare Tunnel](#cloudflare-tunnel). Runs as the user `aether-tunnel` |
 
 ## First sign-in
 
@@ -111,7 +113,8 @@ The account is called `admin`. Its password was generated at the first start:
 sudo cat /var/lib/aether-controller/initial-admin-password
 ```
 
-The dashboard listens only on the machine itself at first. Until HTTPS is set up, reach it through SSH and open <http://localhost:7400>:
+The dashboard listens only on the machine itself at first. To open it on another computer, use a [Cloudflare Tunnel](#cloudflare-tunnel), set up
+[HTTPS](#https), or go through SSH and open <http://localhost:7400>:
 
 ```sh
 ssh -L 7400:127.0.0.1:7400 user@cloud.example.com
@@ -127,9 +130,56 @@ aether login --url http://127.0.0.1:7400
 aether settings --accept-eula
 ```
 
+## Cloudflare Tunnel
+
+The quickest way to the dashboard from everywhere. The controller's machine connects to Cloudflare, and Cloudflare passes visitors on, with HTTPS and without
+an open port:
+
+```sh
+sudo aether tunnel start
+```
+
+This needs no account and prints an address like `https://four-random-words.trycloudflare.com`. It is meant for trying things out: the address
+changes with every start of the tunnel or the machine, and Cloudflare promises nothing about how long it works. `aether tunnel status` shows the current one.
+
+**With a domain that is at Cloudflare**, the address stays, also with a free account:
+
+```sh
+sudo aether tunnel start --hostname cloud.example.com
+```
+
+The command prints a link. Open it on any computer, sign in and choose the domain. The tunnel and the DNS record are then created for you. The right to change the
+domain is deleted from the machine afterwards; only the key of this one tunnel stays, in `/var/lib/aether-tunnel`.
+
+**With a tunnel from Cloudflare's dashboard**: create it under *Networks → Tunnels*, and run `sudo aether tunnel start --token`. It asks for the token, or for the
+whole command that Cloudflare shows. In the tunnel, add a public hostname (Cloudflare also calls it a published application) with the service `http://127.0.0.1:7400`.
+
+| | |
+| --- | --- |
+| `aether tunnel status` | Is it connected, and at which address? |
+| `sudo aether tunnel stop` | Only this machine reaches the dashboard again. A tunnel and DNS record of your own stay at Cloudflare until you delete them there |
+| `journalctl -u aether-tunnel` | Log |
+| `/etc/aether/tunnel.env` | Settings, written by `start` |
+
+- The first start installs `cloudflared` from Cloudflare's package repository, so `apt upgrade` updates it. A new version runs after `sudo systemctl restart aether-tunnel`.
+- It also adds the tunnel to `security.trusted-proxies` and restarts the controller once, so that the audit log and the limits for sign-ins see the addresses of visitors.
+- Everyone who knows the address sees the sign-in, so change the first password. For a name of your own,
+  [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) can ask for a second sign-in before it.
+- Cloudflare can read the traffic, as with every website behind it. It limits the size of an upload, on the free plan to 100 MB. Upload larger templates on the machine itself, or through SSH.
+- The machine needs outgoing connections to the ports 443 and 7844.
+- Players and root servers do not use the tunnel. It is for the dashboard, the API and the command line: `aether login --url https://cloud.example.com`.
+
+With [Docker](#docker), start the tunnel together with the controller. Without `TUNNEL_TOKEN` in `.env` it gets a random address, which is in its log. With one, enter
+`http://controller:7400` as the service at Cloudflare:
+
+```sh
+docker compose --profile tunnel up -d
+docker compose logs tunnel | grep trycloudflare.com
+```
+
 ## HTTPS
 
-Put a web server in front of the controller, on the same machine:
+For an address of your own without Cloudflare, put a web server in front of the controller, on the same machine:
 
 - **Caddy** gets a certificate by itself: [Caddyfile](../deployment/examples/Caddyfile)
 - **nginx** with a certificate of yours: [nginx.conf](../deployment/examples/nginx.conf)
@@ -292,7 +342,7 @@ sudo /opt/aether/controller/restore.sh aether-controller-20261231-041500.tar.gz
 ```
 
 If the controller has a new address, set it as `controllers` in `/etc/aether/node.yml` of each root server. Nodes recognize the restored
-controller by its identity and reconnect by themselves. Changes that were made after the backup are lost, and nodes stop servers that the
+controller by its identity and reconnect by themselves. A [Cloudflare Tunnel](#cloudflare-tunnel) is not part of the backup; start it again with the same options. Changes that were made after the backup are lost, and nodes stop servers that the
 restored controller does not know. The files of ordinary ones are deleted. Files of persistent ones are kept on the root server in
 `/var/lib/aether-node/discarded/<name>-<id>`; create a server with `--no-start` and copy them into its directory to use them again.
 
@@ -321,7 +371,7 @@ Without a common directory, copy the files by hand from `/var/lib/aether-node/in
 
 The programs need only Linux and Java, but the installers know only Debian and Ubuntu. On others, do by hand what they do:
 
-1. Install Java 21 (and 25 on root servers with Minecraft 26.1 or newer) and create the users `aether-controller` or `aether-node`, with
+1. Install Java 21 (and 25 on root servers with Minecraft 26.1 or newer), on root servers `screen` if you want [consoles in the terminal](NODE.md#consoles-with-screen), and create the users `aether-controller` or `aether-node`, with
    `/var/lib/aether-controller` or `/var/lib/aether-node` as home directory that only they can read.
 2. Unpack the release to `/opt/aether/controller` or `/opt/aether/node`. Link `/opt/aether/dashboard` to `controller/dashboard`,
    `/opt/aether/plugins` to `node/plugins`, and copy `controller/modules` to `/opt/aether/modules`.
@@ -345,10 +395,11 @@ sudo rm -rf /opt/aether/node /opt/aether/plugins /opt/aether/releases/node-* /et
 On the controller:
 
 ```sh
+sudo aether tunnel stop                       # only if you use a Cloudflare Tunnel
 sudo systemctl disable --now aether-controller
 sudo rm -rf /opt/aether/controller /opt/aether/dashboard /opt/aether/modules /opt/aether/releases/controller-* \
-    /etc/systemd/system/aether-controller.service /usr/local/bin/aether
+    /etc/systemd/system/aether-controller.service /etc/systemd/system/aether-tunnel.service /usr/local/bin/aether
 ```
 
 This keeps configuration, data and database. To delete them as well, for good: `/etc/aether`, `/var/lib/aether-controller`,
-`/var/lib/aether-node`, `/var/backups/aether`, and in PostgreSQL the database and the role `aether`.
+`/var/lib/aether-node`, `/var/lib/aether-tunnel`, `/var/backups/aether`, and in PostgreSQL the database and the role `aether`.

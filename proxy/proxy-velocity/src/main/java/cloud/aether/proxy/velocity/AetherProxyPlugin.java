@@ -1,9 +1,14 @@
 package cloud.aether.proxy.velocity;
 
+import cloud.aether.api.GroupAPI;
+import cloud.aether.api.PlayerAPI;
+import cloud.aether.api.ServerAPI;
+import cloud.aether.api.model.PlayerMessage;
 import cloud.aether.common.AetherException;
 import cloud.aether.common.AetherVersion;
 import cloud.aether.link.LinkClient;
 import cloud.aether.link.PlayerChannel;
+import cloud.aether.protocol.CloudCalls;
 import cloud.aether.protocol.message.Backends;
 import cloud.aether.protocol.message.LinkMessages;
 import cloud.aether.protocol.message.NodeMessages;
@@ -28,6 +33,7 @@ import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -53,9 +59,12 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
     private final Travellers travellers = new Travellers(System::nanoTime);
     private final ServerRegistry registry;
     private LinkClient link;
+    private CloudCalls calls;
     private PlayerTracker tracker;
     private RoutingListener routing;
+    private Maintenance maintenance;
     private Settings settings;
+    private Notifications notifications;
 
     @Inject
     public AetherProxyPlugin(ProxyServer proxy, Logger log, @DataDirectory Path directory) {
@@ -74,14 +83,24 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             log.warn("This proxy was not started by an AETHER node; AETHER-Proxy has nothing to do");
             return;
         }
-        settings = Settings.load(directory);
+        calls = new CloudCalls(link::call);
+        settings = Settings.load(directory, log);
+        notifications = new Notifications(proxy, settings);
         tracker = new PlayerTracker(link, travellers);
         routing = new RoutingListener(proxy, router, travellers, settings, link::instance, log);
         proxy.getEventManager().register(this, tracker);
+        maintenance = new Maintenance(proxy, router, travellers, settings, routing, this::connect);
+        var tablist = new Tablist(proxy, router, settings, link::instance, () -> System.currentTimeMillis() / 1000);
         proxy.getEventManager().register(this, routing);
+        proxy.getEventManager().register(this, new ServerList(proxy, router, settings, link::instance));
+        proxy.getEventManager().register(this, tablist);
         proxy.getChannelRegistrar().register(CHANNEL);
         registerCommands();
         proxy.getScheduler().buildTask(this, this::probe).repeat(Duration.ofSeconds(5)).schedule();
+        proxy.getScheduler().buildTask(this, () -> {
+            tablist.refresh();
+            maintenance.enforce();
+        }).repeat(Duration.ofSeconds(1)).schedule();
         Provider.set(this);
         link.start();
     }
@@ -161,7 +180,8 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
             return CompletableFuture.completedFuture(false);
         }
         return connect(player, server.get()).thenApply(ok -> {
-            if (!ok) {
+            // Those who are kept out by maintenance have already been told.
+            if (!ok && (!router.isInMaintenance(target.name()) || player.hasPermission(Travellers.BYPASS))) {
                 player.sendMessage(routing.unavailable(target.name()));
             }
             return ok;
@@ -216,7 +236,7 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
                 router.markUnavailable(from);
                 router.fallback(from, travellers.of(player)).flatMap(routing::registered).ifPresent(target -> connect(player, target).thenAccept(ok -> {
                     if (ok) {
-                        player.sendMessage(settings.text("message.moved", Travellers.name(target)));
+                        player.sendMessage(routing.moved(from, Travellers.name(target)));
                     }
                 }));
             }
@@ -251,6 +271,9 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
     public void backendsChanged(Backends.Snapshot backends) {
         router.apply(backends);
         registry.apply(backends);
+        settings.apply(backends, link.instance().group());
+        maintenance.enforce();
+        notifications.apply(backends);
     }
 
     @Override
@@ -273,6 +296,38 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
                 throw AetherException.conflict(player.getUsername() + " could not be connected to " + serverName);
             }
         });
+    }
+
+    @Override
+    public CompletableFuture<Void> sendToGroup(UUID uuid, String group, String server) {
+        var player = proxy.getPlayer(uuid).orElseThrow(() -> AetherException.notFound("Player", uuid.toString()));
+        return connectToGroup(uuid, group).thenAccept(ok -> {
+            if (!ok) {
+                throw AetherException.conflict(player.getUsername() + " could not be connected to a server of group " + group);
+            }
+        });
+    }
+
+    @Override
+    public void show(List<UUID> players, PlayerMessage message) {
+        for (var uuid : players) {
+            proxy.getPlayer(uuid).ifPresent(player -> show(player, message));
+        }
+    }
+
+    private void show(Player player, PlayerMessage message) {
+        if (message.chat() != null) {
+            player.sendMessage(settings.render(message.chat()));
+        }
+        if (message.actionBar() != null) {
+            player.sendActionBar(settings.render(message.actionBar()));
+        }
+        var title = message.title();
+        if (title != null) {
+            player.showTitle(Title.title(title.title() == null ? Component.empty() : settings.render(title.title()),
+                title.subtitle() == null ? Component.empty() : settings.render(title.subtitle()),
+                Title.Times.times(Duration.ofMillis(title.fadeInMillis()), Duration.ofMillis(title.stayMillis()), Duration.ofMillis(title.fadeOutMillis()))));
+        }
     }
 
     /** Hands the players over to other proxies, if there are any and the client is able to follow. */
@@ -362,9 +417,25 @@ public final class AetherProxyPlugin implements LinkClient.Handler, AetherProxyA
         }
         var target = route(uuid, group);
         if (target.isEmpty()) {
-            player.get().sendMessage(routing.unavailable(group));
+            var closed = router.group(group).filter(router::isGroupInMaintenance).filter(g -> !player.get().hasPermission(Travellers.BYPASS));
+            player.get().sendMessage(closed.map(routing::groupMaintenance).orElseGet(() -> routing.unavailable(group)));
             return CompletableFuture.completedFuture(false);
         }
         return connect(player.get(), target.get());
+    }
+
+    @Override
+    public PlayerAPI getPlayerAPI() {
+        return calls.players();
+    }
+
+    @Override
+    public ServerAPI getServerAPI() {
+        return calls.servers();
+    }
+
+    @Override
+    public GroupAPI getGroupAPI() {
+        return calls.groups();
     }
 }

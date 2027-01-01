@@ -7,9 +7,12 @@ import cloud.aether.api.model.InstanceView;
 import cloud.aether.api.model.Permissions;
 import cloud.aether.api.model.ProxyEndpoint;
 import cloud.aether.controller.core.ControllerCore;
+import cloud.aether.controller.core.GroupService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 
@@ -48,7 +52,8 @@ class ProxyGroupController {
     @PostMapping
     @RequirePermission(Permissions.GROUPS_WRITE)
     @ResponseStatus(HttpStatus.CREATED)
-    GroupSpec create(@RequestBody GroupSpec spec) {
+    GroupSpec create(@RequestBody GroupSpec spec, HttpServletRequest http) {
+        GroupService.checkGrants(null, spec, Web.require(http).permissions());
         return core.groups().create(KIND, spec);
     }
 
@@ -65,8 +70,17 @@ class ProxyGroupController {
      */
     @PutMapping("/{name}")
     @RequirePermission(Permissions.GROUPS_WRITE)
-    GroupSpec update(@PathVariable String name, @RequestBody GroupSpec spec, @RequestParam(defaultValue = "false") boolean setFilesAside) {
-        return core.groups().update(KIND, name, spec, setFilesAside);
+    GroupSpec update(@PathVariable String name, @RequestBody GroupSpec spec, @RequestParam(defaultValue = "false") boolean setFilesAside,
+                     HttpServletRequest http) {
+        return core.groups().update(KIND, name, spec, Web.require(http).permissions(), setFilesAside);
+    }
+
+    /** Changes the settings in the body, a JSON Merge Patch, and leaves the others as they are. */
+    @PatchMapping("/{name}")
+    @RequirePermission(Permissions.GROUPS_WRITE)
+    GroupSpec patch(@PathVariable String name, @RequestBody ObjectNode patch, @RequestParam(defaultValue = "false") boolean setFilesAside, HttpServletRequest http) {
+        Web.audit(http, "changed", List.copyOf(patch.propertyNames()));
+        return core.groups().patch(KIND, name, patch, Web.require(http).permissions(), setFilesAside);
     }
 
     @DeleteMapping("/{name}")

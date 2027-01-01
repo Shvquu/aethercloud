@@ -6,15 +6,22 @@ import cloud.aether.api.model.InstanceKind;
 import cloud.aether.api.model.Permissions;
 import cloud.aether.api.model.ScalingSpec;
 import cloud.aether.common.AetherException;
+import cloud.aether.common.ErrorCode;
+import cloud.aether.common.util.Json;
 import cloud.aether.controller.database.GroupRepository;
 import cloud.aether.controller.database.Instance.Desired;
 import cloud.aether.controller.database.InstanceRepository;
 import cloud.aether.controller.database.TemplateRepository;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.UnaryOperator;
 
 /** Definitions of server and proxy groups. */
 public final class GroupService {
@@ -23,6 +30,8 @@ public final class GroupService {
     private final TemplateRepository templates;
     private final InstanceService service;
     private final EventBus events;
+    /** Held from reading a definition to saving the changed one, so that no change is lost. */
+    private final ReentrantLock changes = new ReentrantLock();
 
     public GroupService(GroupRepository groups, InstanceRepository instances, TemplateRepository templates, InstanceService service, EventBus events) {
         this.groups = groups;
@@ -34,6 +43,11 @@ public final class GroupService {
 
     public List<GroupSpec> list(InstanceKind kind) {
         return groups.findAll(kind);
+    }
+
+    /** A server group or proxy group; their names are unique together. */
+    public GroupSpec find(String name) {
+        return groups.find(name).orElseThrow(() -> AetherException.notFound("Group", name));
     }
 
     public GroupSpec get(InstanceKind kind, String name) {
@@ -56,13 +70,68 @@ public final class GroupService {
     }
 
     /**
-     * Replaces the definition. Running instances keep their settings until they restart; routing and maintenance apply at once. Instances of a
+     * Replaces the definition. Running instances keep their settings until they restart; routing, maintenance, messages and
+     * what proxies show apply at once. Instances of a
      * group that becomes persistent keep the files they have now.
      *
      * @param setFilesAside confirms that the instances of a group that is no longer persistent start with fresh files from their next start
      */
     public GroupSpec update(InstanceKind kind, String name, GroupSpec spec, boolean setFilesAside) {
-        var current = get(kind, name);
+        return change(kind, name, current -> spec, setFilesAside);
+    }
+
+    /** @param held what the caller may do, because nobody can give plugins more than that */
+    public GroupSpec update(InstanceKind kind, String name, GroupSpec spec, Collection<String> held, boolean setFilesAside) {
+        return change(kind, name, current -> {
+            checkGrants(current, spec, held);
+            return spec;
+        }, setFilesAside);
+    }
+
+    /**
+     * Changes some settings and leaves the others as they are.
+     *
+     * @param patch JSON Merge Patch for the definition: fields to change, with null for those that return to their default
+     * @param held  what the caller may do, because nobody can give plugins more than that
+     */
+    public GroupSpec patch(InstanceKind kind, String name, ObjectNode patch, Collection<String> held, boolean setFilesAside) {
+        return change(kind, name, current -> {
+            GroupSpec spec;
+            try {
+                spec = Json.mapper().treeToValue(Json.patch(Json.mapper().valueToTree(current), patch), GroupSpec.class);
+            } catch (JacksonException e) {
+                throw AetherException.invalid("Invalid change of a group: " + e.getOriginalMessage());
+            }
+            checkGrants(current, spec, held);
+            return spec;
+        }, setFilesAside);
+    }
+
+    /**
+     * Refuses a definition that gives plugins permissions its author does not have.
+     *
+     * @param current the definition before the change, or null for a new group. What it grants already can stay
+     */
+    public static void checkGrants(GroupSpec current, GroupSpec spec, Collection<String> held) {
+        var known = current == null ? Permissions.PLUGIN_DEFAULT : current.pluginPermissions();
+        for (var permission : spec.pluginPermissions()) {
+            if (!Permissions.grants(known, permission) && !Permissions.grants(held, permission)) {
+                throw new AetherException(ErrorCode.FORBIDDEN, "Permission '" + permission + "' is required to give it to the plugins of a group");
+            }
+        }
+    }
+
+    private GroupSpec change(InstanceKind kind, String name, UnaryOperator<GroupSpec> change, boolean setFilesAside) {
+        changes.lock();
+        try {
+            var current = get(kind, name);
+            return replace(kind, name, current, change.apply(current), setFilesAside);
+        } finally {
+            changes.unlock();
+        }
+    }
+
+    private GroupSpec replace(InstanceKind kind, String name, GroupSpec current, GroupSpec spec, boolean setFilesAside) {
         if (!current.name().equals(spec.name())) {
             throw AetherException.invalid("A group cannot be renamed");
         }
@@ -89,19 +158,19 @@ public final class GroupService {
     }
 
     public GroupSpec setMaintenance(InstanceKind kind, String name, boolean maintenance) {
-        return update(kind, name, get(kind, name).withMaintenance(maintenance));
+        return change(kind, name, current -> current.withMaintenance(maintenance), false);
     }
 
     /**
      * @param count fixed number of instances, or null to return to automatic scaling
      */
     public GroupSpec setManualCount(InstanceKind kind, String name, Integer count) {
-        var group = get(kind, name);
-        if (count != null && count > group.maxServers()) {
-            throw AetherException.invalid("The group allows at most " + group.maxServers() + " instances");
-        }
-        ScalingSpec scaling = group.scaling().withManualCount(count);
-        return update(kind, name, group.withScaling(scaling));
+        return change(kind, name, group -> {
+            if (count != null && count > group.maxServers()) {
+                throw AetherException.invalid("The group allows at most " + group.maxServers() + " instances");
+            }
+            return group.withScaling(group.scaling().withManualCount(count));
+        }, false);
     }
 
     private void check(InstanceKind kind, GroupSpec spec) {
@@ -131,10 +200,7 @@ public final class GroupService {
                 throw AetherException.conflict("Group '" + name + "' still has " + members.size() + " instances");
             }
             // Nothing may recreate the instances while they are being removed.
-            groups.update(new GroupSpec(group.name(), group.type(), group.minecraftVersion(), group.build(), group.description(), 0, group.maxServers(),
-                group.memory(), group.resources(), ScalingSpec.defaults(), group.placement(), group.recovery(), group.routing(), group.templates(), false,
-                group.persistent(), true, group.priority(), group.ports(), group.jvmArgs(), group.properties(), group.variables(),
-                group.startupTimeoutSeconds(), group.stopTimeoutSeconds(), group.backup()));
+            groups.update(group.edit().instances(0, group.maxServers()).scaling(ScalingSpec.defaults()).autoStart(false).maintenance(true).build());
             removeInstances(group);
         }
         groups.delete(group.name());

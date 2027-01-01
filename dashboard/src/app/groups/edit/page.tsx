@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useAction, useConfirm } from "@/components/actions";
 import { Loaded, Page } from "@/components/page";
+import { Messages, ProxyLookEditor } from "@/components/proxy-look";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/card";
 import { Field, Input, ListInput, NumberInput, PairsInput, Select, Switch, Textarea } from "@/components/ui/form";
@@ -166,6 +167,13 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
           <datalist id="proxy-strategies">{["least-connections", "lowest-players", "priority", "health", "geographic", "round-robin"].map((s) => <option key={s} value={s} />)}</datalist>
         </Section>
 
+        <Section title="Maintenance" description="Switched on and off in the list of groups. Only players with the permission aether.maintenance.bypass can join then.">
+          <Switch label="Players have to leave when it begins" hint={proxy ? "They are disconnected with the message below. Otherwise they can stay until they leave." : "They are moved to the fallback groups with the message below. Otherwise they can stay until they leave."}
+            checked={draft.kickAtMaintenance ?? true} onChange={(kickAtMaintenance) => set({ kickAtMaintenance })} disabled={!editable} />
+        </Section>
+        <Messages kind={kind} value={draft.messages ?? {}} onChange={(messages) => set({ messages })} />
+        {proxy && <ProxyLookEditor value={draft.proxy ?? { tablist: { intervalSeconds: 5, pages: [] }, motd: [], maintenanceMotd: [] }} onChange={(look) => set({ proxy: look })} />}
+
         <Section title="Content" description="Templates are copied in this order, later ones win.">
           <Field label="Templates" hint={templates.data ? `Available: ${templates.data.map((t) => t.name).join(", ") || "none yet"}` : undefined}>{(id) => <ListInput id={id} value={draft.templates ?? []} onChange={(value) => set({ templates: value })} />}</Field>
           <Switch label="Keep files between starts" hint={existing && !existing.persistent && draft.persistent
@@ -191,6 +199,12 @@ function Editor({ kind, collection, initial, existing }: { kind: InstanceKind; c
             </Field>
           </Section>
         )}
+
+        <Section title="Plugins" description="What plugins on these instances may do in the whole cloud, through PlayerAPI, ServerAPI and GroupAPI. You can only give permissions you have yourself.">
+          <Field label="Permissions of plugins" className="sm:col-span-2 xl:col-span-3" hint="players, instances and groups with .read, .write or .*, also instances.console and instances.backups. Separated by commas. groups.write and instances.console allow control over all roots.">
+            {(id) => <ListInput id={id} placeholder="players.read, instances.read" value={draft.pluginPermissions ?? ["players.read", "instances.read"]} onChange={(pluginPermissions) => set({ pluginPermissions })} />}
+          </Field>
+        </Section>
 
         <Section title="Placement" description="Without rules, the root with the most free capacity is used. Lists are separated by commas.">
           <Field label="Only these roots" hint={roots.data && `Known: ${roots.data.map((r) => r.name).join(", ") || "none yet"}`}>{(id) => <ListInput id={id} value={draft.placement.roots ?? []} onChange={(value) => placement({ roots: value })} />}</Field>

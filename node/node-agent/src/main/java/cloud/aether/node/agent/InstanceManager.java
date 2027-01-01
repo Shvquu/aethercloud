@@ -14,6 +14,7 @@ import cloud.aether.node.deployment.InstanceFiles;
 import cloud.aether.node.deployment.SoftwareRepository;
 import cloud.aether.node.monitoring.MachineMonitor;
 import cloud.aether.node.process.ConsoleFile;
+import cloud.aether.node.process.ConsoleScreens;
 import cloud.aether.node.process.JavaRuntimes;
 import cloud.aether.node.process.ServerProcess;
 import cloud.aether.protocol.message.LinkMessages;
@@ -50,7 +51,8 @@ import java.util.regex.Pattern;
 final class InstanceManager {
     private static final Logger LOG = LoggerFactory.getLogger(InstanceManager.class);
     private static final Pattern READY = Pattern.compile("Done \\([0-9.,]+s\\)!");
-    private static final Pattern BEFORE_MESSAGE = Pattern.compile("(\\[[^\\]]*]:?\\s*)*");
+    /** Time and level, such as {@code [12:00:00 INFO]:}. Paper 26.3 also says where the answer to a command comes from. */
+    private static final Pattern BEFORE_MESSAGE = Pattern.compile("(\\[[^\\]]*]:?\\s*)*(System chat: )?");
     private static final Pattern INSTANCE_ID = Pattern.compile("[a-z]{3}_[A-Za-z0-9]{1,40}");
     private static final Duration TERMINATE_TIMEOUT = Duration.ofSeconds(15);
     private static final Duration EVACUATION_TIMEOUT = Duration.ofSeconds(10);
@@ -109,6 +111,7 @@ final class InstanceManager {
     private final InstanceFiles preparation;
     private final MachineMonitor monitor;
     private final Output output;
+    private final ConsoleScreens screens;
     private final Map<String, Managed> instances = new ConcurrentHashMap<>();
     /** Held while the files of an instance are prepared, copied, replaced or removed. */
     private final Map<String, ReentrantLock> files = new ConcurrentHashMap<>();
@@ -127,6 +130,7 @@ final class InstanceManager {
         this.preparation = preparation;
         this.monitor = monitor;
         this.output = output;
+        this.screens = new ConsoleScreens(config.screens());
     }
 
     void useLink(LinkServer server) {
@@ -144,9 +148,10 @@ final class InstanceManager {
 
     /** Takes over the processes that kept running while the agent was down. */
     void adopt() throws IOException {
+        screens.clean();
         for (var saved : InstanceRecord.loadAll(paths.records())) {
             var id = saved.spec().instanceId();
-            var process = saved.pid() == 0 ? null : ServerProcess.adopt(saved.pid(), saved.processStartedAt()).orElse(null);
+            var process = saved.pid() == 0 ? null : ServerProcess.adopt(saved.pid(), saved.processStartedAt(), input(id)).orElse(null);
             if (process == null) {
                 LOG.info("{} ended while the agent was not running", saved.spec().name());
                 Files.deleteIfExists(InstanceRecord.file(paths.records(), id));
@@ -174,6 +179,11 @@ final class InstanceManager {
 
     private ConsoleFile console(String id) {
         return new ConsoleFile(paths.consoles().resolve(id + ".log"), config.consoleMaxMb() * 1024L * 1024);
+    }
+
+    /** What is written to this named pipe is typed into the console. */
+    private Path input(String id) {
+        return paths.consoles().resolve(id + ".in");
     }
 
     /** Ids become names of files. */
@@ -322,13 +332,14 @@ final class InstanceManager {
             if (managed.stopRequested) {
                 throw AetherException.conflict("stopped");
             }
-            managed.process = ServerProcess.launch(new ServerProcess.Launch(command, directory, managed.console.path(), environment));
+            managed.process = ServerProcess.launch(new ServerProcess.Launch(command, directory, managed.console.path(), input(spec.instanceId()), environment));
             LOG.info("Started {} on port {} (process {})", spec.name(), spec.port(), managed.process.pid());
             transition(managed, InstanceState.STARTING);
         } finally {
             managed.lock.unlock();
         }
         managed.process.onExit().thenAcceptAsync(exit -> ended(managed, exit), workers);
+        screens.open(spec.name(), managed.process, managed.console.path());
         follow(managed, Duration.ofSeconds(spec.startupTimeoutSeconds()));
     }
 
@@ -350,6 +361,8 @@ final class InstanceManager {
             }
             if (round % 240 == 239) {
                 managed.console.rotateIfNeeded();
+                // Someone may have ended it, or installed screen just now.
+                screens.ensure(managed.spec.name(), managed.process, managed.console.path());
             }
             try {
                 Thread.sleep(250);
@@ -437,6 +450,7 @@ final class InstanceManager {
         try {
             Files.deleteIfExists(InstanceRecord.file(paths.records(), managed.spec.instanceId()));
             Files.deleteIfExists(paths.tokens().resolve(managed.spec.instanceId()));
+            Files.deleteIfExists(input(managed.spec.instanceId()));
             if (!keep) {
                 SafePaths.deleteTree(directory(managed.spec.instanceId()));
             }
@@ -762,7 +776,7 @@ final class InstanceManager {
             throw AetherException.invalid("A command is a single line");
         }
         if (managed.process == null || !managed.process.writeLine(command) && !link.send(instanceId, new LinkMessages.Command(command))) {
-            throw AetherException.conflict("The console of " + managed.spec.name() + " cannot be reached: the agent was restarted and the AETHER plugin is not connected");
+            throw AetherException.conflict("The console of " + managed.spec.name() + " cannot be reached, and its AETHER plugin is not connected");
         }
     }
 
