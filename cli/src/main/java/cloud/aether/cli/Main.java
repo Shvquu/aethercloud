@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** The {@code aether} command. */
 @Command(name = "aether", description = "Controls an AETHER cloud", versionProvider = Main.Version.class, synopsisSubcommandLabel = "COMMAND",
@@ -347,14 +348,19 @@ public final class Main implements Runnable {
     }
 
     private static tools.jackson.databind.JsonNode camelCase(tools.jackson.databind.JsonNode node) {
+        if (node instanceof tools.jackson.databind.node.ArrayNode array) {
+            var entries = Json.mapper().createArrayNode();
+            array.forEach(entry -> entries.add(camelCase(entry)));
+            return entries;
+        }
         if (!(node instanceof tools.jackson.databind.node.ObjectNode object)) {
             return node;
         }
         var result = Json.mapper().createObjectNode();
         object.properties().forEach(e -> {
             var name = java.util.regex.Pattern.compile("-([a-z])").matcher(e.getKey()).replaceAll(m -> m.group(1).toUpperCase(java.util.Locale.ROOT));
-            // The keys in these maps belong to the user.
-            result.set(name, name.equals("properties") || name.equals("variables") ? e.getValue() : camelCase(e.getValue()));
+            // The keys in these maps are names, not settings.
+            result.set(name, Set.of("properties", "variables", "messages").contains(name) ? e.getValue() : camelCase(e.getValue()));
         });
         return result;
     }

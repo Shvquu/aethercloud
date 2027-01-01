@@ -4,7 +4,7 @@ Changes that users notice, newest first. Versions follow [Semantic Versioning](h
 
 ## Unreleased
 
-Nothing yet.
+- Fixed: `aether group apply` and `aether proxy group apply` refused `first-line` and `second-line` in `motd`, and `messages` whose names have a hyphen, such as `server-started`.
 
 ## 1.2.0 (1 January 2027)
 
