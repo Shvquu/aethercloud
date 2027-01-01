@@ -1,0 +1,139 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-common",
+    "version": "1.2.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "tools.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "3.1.9"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-common-1.2.0.jar",
+          "url": "aether-common-1.2.0.jar",
+          "size": 32293,
+          "sha512": "b83463c65c49fce00c9297f3648c33ec3019debb105f39b6ef1a3dccc9c4008d62222651c8063c8a793ccdcf07ceeb1310784f5b406ef2b2eefc433203af76be",
+          "sha256": "148696e1f87778012b662be0c8ebb793ed18af85346753cc2be0d2b05ebdcfe7",
+          "sha1": "99a6229528d36daf6f9b292afcf7b41fd4f8011e",
+          "md5": "a92afc5567847ca948db939dc458b6e8"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "tools.jackson.dataformat",
+          "module": "jackson-dataformat-yaml",
+          "version": {
+            "requires": "3.1.9"
+          }
+        },
+        {
+          "group": "tools.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "3.1.9"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-common-1.2.0.jar",
+          "url": "aether-common-1.2.0.jar",
+          "size": 32293,
+          "sha512": "b83463c65c49fce00c9297f3648c33ec3019debb105f39b6ef1a3dccc9c4008d62222651c8063c8a793ccdcf07ceeb1310784f5b406ef2b2eefc433203af76be",
+          "sha256": "148696e1f87778012b662be0c8ebb793ed18af85346753cc2be0d2b05ebdcfe7",
+          "sha1": "99a6229528d36daf6f9b292afcf7b41fd4f8011e",
+          "md5": "a92afc5567847ca948db939dc458b6e8"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-common-1.2.0-sources.jar",
+          "url": "aether-common-1.2.0-sources.jar",
+          "size": 15537,
+          "sha512": "45589401b6691c20a6f48440ffe315148a0d97cda57ef5e8edfaab3985262d506a0c028d0654d8f65d6f656f6c784b6e2f3187560c6e3f37747f15c5d07fa88a",
+          "sha256": "0182933fca7298fd493941636535e3106c2bb0fb8f782f0164c3e834bc22ccd0",
+          "sha1": "4ebcbff6f8effe07abc86acf6adea6de56753416",
+          "md5": "ed7cab873c49bfdaf59a9814e9c19675"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-common-1.2.0-javadoc.jar",
+          "url": "aether-common-1.2.0-javadoc.jar",
+          "size": 162825,
+          "sha512": "230dfe65752a277d8b8876f0f5050ab3ea26035ad4efa60570d8f2a9113d6393ccb471b4dace53b21bf04c0c1920c1a58f73f3ad59d3b65664290d107d3c9664",
+          "sha256": "c8c88f730acc0b040bc771fac5129802bc84352feda40fde3f4161e4a3cfcf10",
+          "sha1": "92cd353f612b91dab597231e4c4d4e9fd454a55c",
+          "md5": "8cc64d8e7d40728349c4fa511055f33a"
+        }
+      ]
+    }
+  ]
+}

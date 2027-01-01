@@ -1,0 +1,132 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-api-models",
+    "version": "1.1.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-common",
+          "version": {
+            "requires": "1.1.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-annotations",
+          "version": {
+            "requires": "2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0-SNAPSHOT.jar",
+          "url": "aether-api-models-1.1.0-SNAPSHOT.jar",
+          "size": 113499,
+          "sha512": "cbfdc33b1246cba6baffe195b36524489081767d4f9044d68402cf7441037bc576305dd55c93cd38024693867143c570c0f4cd4f5019f71a9fd9b4e02a7eca2b",
+          "sha256": "56fa5be25631b80305ce22681f4867cefd79c84bf48328ede617104bd7c31572",
+          "sha1": "6fef4d597a90b30e7960d7cb7f1333874040fde5",
+          "md5": "1cff4d9cdfebad9ca3348182270479b7"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-common",
+          "version": {
+            "requires": "1.1.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-annotations",
+          "version": {
+            "requires": "2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0-SNAPSHOT.jar",
+          "url": "aether-api-models-1.1.0-SNAPSHOT.jar",
+          "size": 113499,
+          "sha512": "cbfdc33b1246cba6baffe195b36524489081767d4f9044d68402cf7441037bc576305dd55c93cd38024693867143c570c0f4cd4f5019f71a9fd9b4e02a7eca2b",
+          "sha256": "56fa5be25631b80305ce22681f4867cefd79c84bf48328ede617104bd7c31572",
+          "sha1": "6fef4d597a90b30e7960d7cb7f1333874040fde5",
+          "md5": "1cff4d9cdfebad9ca3348182270479b7"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0-SNAPSHOT-sources.jar",
+          "url": "aether-api-models-1.1.0-SNAPSHOT-sources.jar",
+          "size": 40964,
+          "sha512": "e2e263e246f67befeae007d0f885e0f2e84d6ffab7981979e644f84bb71ca78901efb42899216d4b23266de4e86df2f2adb545c8d581f62663a1ea877b72c91b",
+          "sha256": "2d28e412cdfd4edb69942f5813f8690c9f9e06eff302011787e63594d2be3977",
+          "sha1": "6b08b293ca6c900fda6cf940dedd926f58199c12",
+          "md5": "2ad0f93d5ec6d4d0e42556c2cdfeab8b"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0-SNAPSHOT-javadoc.jar",
+          "url": "aether-api-models-1.1.0-SNAPSHOT-javadoc.jar",
+          "size": 458105,
+          "sha512": "b948e2a009d1719b2a8631d4a1e3e750ff4799bf65e99a5ea1ba10a39ca6f9ccc4ea67469d7bf4a7e63bc06adc4cbfceb650c83c9a790034fc2f540a75ffd8fb",
+          "sha256": "ddfe2626bda191fb6966a1c9a51680aead570005ae14d459567a9d2f88d90ae9",
+          "sha1": "be1a092aa503afcd58adf4ad806d798644e4ee18",
+          "md5": "c1d597b2ffc9cee4526ae584c12dddb8"
+        }
+      ]
+    }
+  ]
+}

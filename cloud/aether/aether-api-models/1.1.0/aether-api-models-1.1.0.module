@@ -1,0 +1,132 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-api-models",
+    "version": "1.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-common",
+          "version": {
+            "requires": "1.1.0"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-annotations",
+          "version": {
+            "requires": "2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0.jar",
+          "url": "aether-api-models-1.1.0.jar",
+          "size": 85224,
+          "sha512": "a7de0d39a72a18c853e442c4b426b88f10e96d5d59514c7bcd17ea194728d582cbc9092af96e4764e8ae7c8f4a37183c1dcc0ef4fc562efaf87e985fbf875616",
+          "sha256": "43648e70a01de9664cb06b35e254d61aa6a544124c69df01c4fdfb1ccc2e9a59",
+          "sha1": "c164bbe671633b9ff5ca0bf76c18f36f82cd121b",
+          "md5": "7299d075c553cf7773249f2a4ec65b25"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-common",
+          "version": {
+            "requires": "1.1.0"
+          }
+        },
+        {
+          "group": "com.fasterxml.jackson.core",
+          "module": "jackson-annotations",
+          "version": {
+            "requires": "2.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0.jar",
+          "url": "aether-api-models-1.1.0.jar",
+          "size": 85224,
+          "sha512": "a7de0d39a72a18c853e442c4b426b88f10e96d5d59514c7bcd17ea194728d582cbc9092af96e4764e8ae7c8f4a37183c1dcc0ef4fc562efaf87e985fbf875616",
+          "sha256": "43648e70a01de9664cb06b35e254d61aa6a544124c69df01c4fdfb1ccc2e9a59",
+          "sha1": "c164bbe671633b9ff5ca0bf76c18f36f82cd121b",
+          "md5": "7299d075c553cf7773249f2a4ec65b25"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0-sources.jar",
+          "url": "aether-api-models-1.1.0-sources.jar",
+          "size": 27091,
+          "sha512": "a5f97408e2ece3829b811bff96e98bd2cdb73ec0c95636e81e2a2fafd0c459ebecf89b5131d7e56144ab72bf6b9e0b734ce8a51eca25bfd923cb2683bf9ee220",
+          "sha256": "86f5a71ca3d42b383e5b4d673a9f7e85cbc7cef57a317f84e887790eb5663022",
+          "sha1": "48e013a934c1d656abd940f79e8ebd03b8b8b61f",
+          "md5": "101c02fe4d2f78f5a025f8bb0e7d1814"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-api-models-1.1.0-javadoc.jar",
+          "url": "aether-api-models-1.1.0-javadoc.jar",
+          "size": 376706,
+          "sha512": "6fd4dc65e209519f562cc6e7f3ae7e7e6f809559be05c9f1e98c7b97d49c83fe8ea7959488e2eca4ca89d1efddb1840a8335a5593af02184b9ff745787fd76ee",
+          "sha256": "b421db8efbea8f7ba43f69c8026f9d681314801799f4eb0427a272dd5c538424",
+          "sha1": "a647a2aca72c9e927f1582bdb0eec595042fd9da",
+          "md5": "dc2a0106a255baa3e0f20b40578583d0"
+        }
+      ]
+    }
+  ]
+}

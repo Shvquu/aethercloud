@@ -1,0 +1,100 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-bridge-api",
+    "version": "0.1.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "aether-bridge-api-0.1.0-SNAPSHOT.jar",
+          "url": "aether-bridge-api-0.1.0-SNAPSHOT.jar",
+          "size": 13824,
+          "sha512": "3552c372866b3a0440c87ec92b8825759b352fc50792b44cd0a338a7deafe5e31945fd364cad3719b56dec4a7e107431d7bc7c3ea12e5dc007f391ab9152dd7c",
+          "sha256": "29e0c66caffc5723a2c48dbf0316452f5054911e1b1624f00028b51ca1763318",
+          "sha1": "f5f9fe7766d854d3bceb0dff2418ce571a1acd7e",
+          "md5": "1a37020d8d9fc5a2e9e42a9921f8d3ba"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-bridge-api-0.1.0-SNAPSHOT.jar",
+          "url": "aether-bridge-api-0.1.0-SNAPSHOT.jar",
+          "size": 13824,
+          "sha512": "3552c372866b3a0440c87ec92b8825759b352fc50792b44cd0a338a7deafe5e31945fd364cad3719b56dec4a7e107431d7bc7c3ea12e5dc007f391ab9152dd7c",
+          "sha256": "29e0c66caffc5723a2c48dbf0316452f5054911e1b1624f00028b51ca1763318",
+          "sha1": "f5f9fe7766d854d3bceb0dff2418ce571a1acd7e",
+          "md5": "1a37020d8d9fc5a2e9e42a9921f8d3ba"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-bridge-api-0.1.0-SNAPSHOT-sources.jar",
+          "url": "aether-bridge-api-0.1.0-SNAPSHOT-sources.jar",
+          "size": 9773,
+          "sha512": "f9e040a86b9ff36c7564e78dbe500c61ff067f1ac296acf51a155ed9766cd5eb249f0ca1ab69906dec14f5c5bbead736f69b8eb59ebd7d0f768355aa55da5a1f",
+          "sha256": "1937dddf47d8a2fd6570a7bd30e4db84438e9c6e13702477964a0c68a27e319e",
+          "sha1": "c76509a024e9820a4b0586609b5ef16803679e0d",
+          "md5": "d8d1cc06054b031da6b11c6494634aed"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-bridge-api-0.1.0-SNAPSHOT-javadoc.jar",
+          "url": "aether-bridge-api-0.1.0-SNAPSHOT-javadoc.jar",
+          "size": 153501,
+          "sha512": "3123b9781061702dd2abd15acc07e5019537713150fce52ad315ef93d8f0b803d4a298f4e15d7de99bebef6893cba7a1167a5a8c890e0c273968d81f7e62ca83",
+          "sha256": "202b5d565ca8a2e80373613d16495bb657e70ea48027a880aa6073a84f6436f9",
+          "sha1": "15ba3a85dd0ef049b0073f7e8a1741770342b173",
+          "md5": "4b88689ed30c7bf04322fc47568b0674"
+        }
+      ]
+    }
+  ]
+}

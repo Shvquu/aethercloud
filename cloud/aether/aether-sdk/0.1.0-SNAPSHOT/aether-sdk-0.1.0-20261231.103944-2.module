@@ -1,0 +1,118 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-sdk",
+    "version": "0.1.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-api-models",
+          "version": {
+            "requires": "0.1.0-SNAPSHOT"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-sdk-0.1.0-SNAPSHOT.jar",
+          "url": "aether-sdk-0.1.0-SNAPSHOT.jar",
+          "size": 42952,
+          "sha512": "782eaf5b5ecf55225191a16a1736c1be612be39e5f7e54ef8dfcc385cebca78910ea1e886b9b51043d888ed24f359826f3017ee718013934a2fbc37be3bd130a",
+          "sha256": "cd4ec71fc34d773540444ce5420eb64754a2a021fe332a0c40697a61369f22b2",
+          "sha1": "6c95f80da88f417ac9e6d4cb66f7740eca9d15ee",
+          "md5": "b7e625d5574596e628a9484c38341a7b"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-api-models",
+          "version": {
+            "requires": "0.1.0-SNAPSHOT"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-sdk-0.1.0-SNAPSHOT.jar",
+          "url": "aether-sdk-0.1.0-SNAPSHOT.jar",
+          "size": 42952,
+          "sha512": "782eaf5b5ecf55225191a16a1736c1be612be39e5f7e54ef8dfcc385cebca78910ea1e886b9b51043d888ed24f359826f3017ee718013934a2fbc37be3bd130a",
+          "sha256": "cd4ec71fc34d773540444ce5420eb64754a2a021fe332a0c40697a61369f22b2",
+          "sha1": "6c95f80da88f417ac9e6d4cb66f7740eca9d15ee",
+          "md5": "b7e625d5574596e628a9484c38341a7b"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-sdk-0.1.0-SNAPSHOT-sources.jar",
+          "url": "aether-sdk-0.1.0-SNAPSHOT-sources.jar",
+          "size": 18973,
+          "sha512": "26261642dec644ccb8c30bca503f01680dc3a08d6999d4baea6c84a8499ce12ee8770e41c4a79579ec406ca4e374967daae06d401894f84c488738d39ceb00b9",
+          "sha256": "0919f9a372f9a9307005a5c38637ff0d4a5aa6eb1535e3321b4be7e048e1a5fa",
+          "sha1": "baa8db9e6561f4a1aa3938447d3ee77807db875a",
+          "md5": "5ea84640401159225822838be0508f31"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-sdk-0.1.0-SNAPSHOT-javadoc.jar",
+          "url": "aether-sdk-0.1.0-SNAPSHOT-javadoc.jar",
+          "size": 144779,
+          "sha512": "56b395b2615a32aa0cd1fa7520306684dc0a7a4f8d575d11538c33fcd2e2b4106bd69a1afedeb61fe143cd945a1a96f4692894da45cc0319eaa1c7eae65c1013",
+          "sha256": "de852c6087becc45d260a9c0c11369e3b18eefe24fdfc8155f4f23fbb28887f7",
+          "sha1": "17162c740b6d1f544b312cd3e06b2530651bb61f",
+          "md5": "daabe376c71ef9cd19c27d7f28a15a1e"
+        }
+      ]
+    }
+  ]
+}

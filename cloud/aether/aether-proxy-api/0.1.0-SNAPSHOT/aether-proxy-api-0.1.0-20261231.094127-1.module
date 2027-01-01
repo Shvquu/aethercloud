@@ -1,0 +1,100 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-proxy-api",
+    "version": "0.1.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "aether-proxy-api-0.1.0-SNAPSHOT.jar",
+          "url": "aether-proxy-api-0.1.0-SNAPSHOT.jar",
+          "size": 5128,
+          "sha512": "f8be69c68e8ece41b39892ca3b2712ad227debedb246bb3adcc406cbb50c29b7bd10345403b8af07ed0c702a1f0ffbd6f7f89d0c4109bd7f909956d7eb263e75",
+          "sha256": "89949395f345e4a11245bccb7479e23d7b05e2b679af3910151bfc3dca83841e",
+          "sha1": "3d5662042c52fcdb2bc5b601785d8222bbc1dda8",
+          "md5": "8897e4dff20df9d9c2fde8db306bf5ed"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-proxy-api-0.1.0-SNAPSHOT.jar",
+          "url": "aether-proxy-api-0.1.0-SNAPSHOT.jar",
+          "size": 5128,
+          "sha512": "f8be69c68e8ece41b39892ca3b2712ad227debedb246bb3adcc406cbb50c29b7bd10345403b8af07ed0c702a1f0ffbd6f7f89d0c4109bd7f909956d7eb263e75",
+          "sha256": "89949395f345e4a11245bccb7479e23d7b05e2b679af3910151bfc3dca83841e",
+          "sha1": "3d5662042c52fcdb2bc5b601785d8222bbc1dda8",
+          "md5": "8897e4dff20df9d9c2fde8db306bf5ed"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-proxy-api-0.1.0-SNAPSHOT-sources.jar",
+          "url": "aether-proxy-api-0.1.0-SNAPSHOT-sources.jar",
+          "size": 3261,
+          "sha512": "050bfdf613d776314beb630a9c21ecb24ca5766e0249d3c9b875e232d39fb060a178f67994f9bcf53456cbec2aae62863b8b0ac585a50a7562041183eab624cf",
+          "sha256": "bbe2998c58359c2b4ba5b44050a07273a9ac387377dbe123a23f6c5ef61af128",
+          "sha1": "2274cd5242e74d6ba1e1de97c9092be844424ffd",
+          "md5": "f7eeb82c637afe7e8bdb3f18f6809a18"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-proxy-api-0.1.0-SNAPSHOT-javadoc.jar",
+          "url": "aether-proxy-api-0.1.0-SNAPSHOT-javadoc.jar",
+          "size": 107977,
+          "sha512": "556b649270353abb7bba07be84d5d375d36b1466121eb2aca05bfcaa0024d31c2e8a9ed34f2878502f073af3342d40951da9cdfcddcbf82d82fe2543dec45fa9",
+          "sha256": "90c2b1e0eab136b33d45b00e3a9c54e5e93b5a1550ca6fcbe81a2dc131050320",
+          "sha1": "56c72008b02a83d76e3126d09a0cbc2e2148d87d",
+          "md5": "f1e4da8d973ed75842f511053736edfa"
+        }
+      ]
+    }
+  ]
+}

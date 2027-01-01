@@ -1,0 +1,139 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-common",
+    "version": "0.1.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "tools.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "3.1.9"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-common-0.1.0-SNAPSHOT.jar",
+          "url": "aether-common-0.1.0-SNAPSHOT.jar",
+          "size": 30126,
+          "sha512": "a599a84d71b7503261dd7b17577b6d28a588a2fa21555a584c3241e00f8fba1e31bd5903bc3aca5074a4ff2070a796af831cc41763551f8abce9e488d1dbd5fe",
+          "sha256": "358507d7102139da6a4d3a73d26f97a4556a8d85fccc94ada3fabed50691fe5f",
+          "sha1": "964ef0a761c1d315f59658702245b97fbf759060",
+          "md5": "8e2dfc5017d0ff535da76cdaeb7e0337"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "tools.jackson.dataformat",
+          "module": "jackson-dataformat-yaml",
+          "version": {
+            "requires": "3.1.9"
+          }
+        },
+        {
+          "group": "tools.jackson.core",
+          "module": "jackson-databind",
+          "version": {
+            "requires": "3.1.9"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-common-0.1.0-SNAPSHOT.jar",
+          "url": "aether-common-0.1.0-SNAPSHOT.jar",
+          "size": 30126,
+          "sha512": "a599a84d71b7503261dd7b17577b6d28a588a2fa21555a584c3241e00f8fba1e31bd5903bc3aca5074a4ff2070a796af831cc41763551f8abce9e488d1dbd5fe",
+          "sha256": "358507d7102139da6a4d3a73d26f97a4556a8d85fccc94ada3fabed50691fe5f",
+          "sha1": "964ef0a761c1d315f59658702245b97fbf759060",
+          "md5": "8e2dfc5017d0ff535da76cdaeb7e0337"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-common-0.1.0-SNAPSHOT-sources.jar",
+          "url": "aether-common-0.1.0-SNAPSHOT-sources.jar",
+          "size": 14287,
+          "sha512": "1788fff9b0d306816b4357e90badde7aab3921569c2dd75d44b3af1400ffb1cb4a68b26440d0f9ba3729d854f32aa9ce8df259bd7fc1398ed916c87ef1c524e3",
+          "sha256": "765be27120ce5de416184ec664212d7be1e0e3ca6c625b9719013239d47d560b",
+          "sha1": "1f7b8190e56408a0c0b5beba1287fedf13916585",
+          "md5": "849f16366436cc6855895291d1ba39fa"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-common-0.1.0-SNAPSHOT-javadoc.jar",
+          "url": "aether-common-0.1.0-SNAPSHOT-javadoc.jar",
+          "size": 161921,
+          "sha512": "5aba1e75f7681abe8d6b38aa3e1d23ab712201c94a0956921fbe2353624a2c70a27bcedb1b4a3182316a224fb9c7c5d8f9dd77afaf5ccc82023bf20f31d6e534",
+          "sha256": "8e6251b9c7ed6ea2defe592b8b1944f79aa35fd4b2204db5eb020d97d1bce46a",
+          "sha1": "7437eaa40beb1c6a94376435e60b874d79e1aaa6",
+          "md5": "7a87284c397e89531f92ebcfb5e40e34"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- This module was also published with a richer model, Gradle metadata,  -->
+  <!-- which should be used instead. Do not delete the following line which  -->
+  <!-- is to indicate to Gradle or any Gradle module metadata file consumer  -->
+  <!-- that they should prefer consuming it instead. -->
+  <!-- do_not_remove: published-with-gradle-metadata -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>cloud.aether</groupId>
+  <artifactId>aether-api-models</artifactId>
+  <version>1.1.0-SNAPSHOT</version>
+  <name>AETHER api-models</name>
+  <description>PlayerAPI, ServerAPI and GroupAPI, and the requests and answers of the AETHER REST API as Java records</description>
+  <url>https://github.com/Shvquu/aethercloud</url>
+  <licenses>
+    <license>
+      <name>MIT</name>
+      <url>https://github.com/Shvquu/aethercloud/blob/main/LICENSE</url>
+    </license>
+  </licenses>
+  <scm>
+    <connection>scm:git:https://github.com/Shvquu/aethercloud.git</connection>
+    <url>https://github.com/Shvquu/aethercloud</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>cloud.aether</groupId>
+      <artifactId>aether-common</artifactId>
+      <version>1.1.0-SNAPSHOT</version>
+      <scope>compile</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-annotations</artifactId>
+      <version>2.21</version>
+      <scope>compile</scope>
+    </dependency>
+  </dependencies>
+</project>

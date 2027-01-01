@@ -1,0 +1,230 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "cloud.aether",
+    "module": "aether-module-api",
+    "version": "1.2.0-SNAPSHOT",
+    "attributes": {
+      "org.gradle.status": "integration"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-common",
+          "version": {
+            "requires": "1.2.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "cloud.aether",
+          "module": "aether-api-models",
+          "version": {
+            "requires": "1.2.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-module-api-1.2.0-SNAPSHOT.jar",
+          "url": "aether-module-api-1.2.0-SNAPSHOT.jar",
+          "size": 6960,
+          "sha512": "74b4d4d092aaa1dae4d6da0ddfaaaf1a29960a1e8172214d0586483a2f7ff72b1d3898d99dc4870948f8513e6c569e599665c50d7574e956a1ab11969a63cd14",
+          "sha256": "bd3c3626e1e10dd5ed8e863d26364bbbb26987b46475a09cfe47f2bec2e5fd40",
+          "sha1": "1c65d4f0567fa6b2a44f24c14e02ef1fe3e65ea6",
+          "md5": "13b9b3e498adb1ff6680986f7fdb9740"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-common",
+          "version": {
+            "requires": "1.2.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "cloud.aether",
+          "module": "aether-api-models",
+          "version": {
+            "requires": "1.2.0-SNAPSHOT"
+          }
+        },
+        {
+          "group": "org.slf4j",
+          "module": "slf4j-api",
+          "version": {
+            "requires": "2.0.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-module-api-1.2.0-SNAPSHOT.jar",
+          "url": "aether-module-api-1.2.0-SNAPSHOT.jar",
+          "size": 6960,
+          "sha512": "74b4d4d092aaa1dae4d6da0ddfaaaf1a29960a1e8172214d0586483a2f7ff72b1d3898d99dc4870948f8513e6c569e599665c50d7574e956a1ab11969a63cd14",
+          "sha256": "bd3c3626e1e10dd5ed8e863d26364bbbb26987b46475a09cfe47f2bec2e5fd40",
+          "sha1": "1c65d4f0567fa6b2a44f24c14e02ef1fe3e65ea6",
+          "md5": "13b9b3e498adb1ff6680986f7fdb9740"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-module-api-1.2.0-SNAPSHOT-sources.jar",
+          "url": "aether-module-api-1.2.0-SNAPSHOT-sources.jar",
+          "size": 5535,
+          "sha512": "968720b4b1fbe27522390fa6687cfdbd3aea7d1d90abb427076b9602a4a8711cd511b56388a1e77dcf67c94661cc83ce332ed8d66c9b75b642a586a71a726f75",
+          "sha256": "11e598cb585e5ee6cd7b855985be73ab9cc966c0bca6b1f5a701c649d713b296",
+          "sha1": "b98a76edc491f6368cc0bf49ab087377f172def3",
+          "md5": "f180a61ff88b5ba1fde9f984d8789368"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aether-module-api-1.2.0-SNAPSHOT-javadoc.jar",
+          "url": "aether-module-api-1.2.0-SNAPSHOT-javadoc.jar",
+          "size": 117555,
+          "sha512": "d3a69a26d58ade9f8774e060ce00532cd97b05cc29faf4c709f7093102f491cc529b7e20308b4135bf6ade138bba196c08ec0c64f2079f182b976ce2e9026936",
+          "sha256": "9ed9db9cd4a751f4921e52b65c56d8539362f86c8ec2c2e6c5cbba84675a89f1",
+          "sha1": "db8832fe3138d2c1a9dec389cae7c44f4f0877ea",
+          "md5": "ae0faa328d5ffdc104a849244d2e51ca"
+        }
+      ]
+    },
+    {
+      "name": "testFixturesApiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-module-api",
+          "version": {
+            "requires": "1.2.0-SNAPSHOT"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-module-api-1.2.0-SNAPSHOT-test-fixtures.jar",
+          "url": "aether-module-api-1.2.0-SNAPSHOT-test-fixtures.jar",
+          "size": 10487,
+          "sha512": "3e2fb453651bdfaab26db5629d98fa818c398d8168bc164d819f37c9abced8659848439c0a4c69a810b7284ed7abb7e89aa4bc74f71025d2ae10f65ea9474e21",
+          "sha256": "9f40863fd15b671d256284ba9358b6884e6c2ed6377294dd5414ccbc8787919a",
+          "sha1": "7f8e5dae6bf1425a59360b351e724c5b8b36c88b",
+          "md5": "3de218566361a8c55dfe75dfdc7983dc"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "cloud.aether",
+          "name": "module-api-test-fixtures",
+          "version": "1.2.0-SNAPSHOT"
+        },
+        {
+          "group": "cloud.aether",
+          "name": "aether-module-api-test-fixtures",
+          "version": "1.2.0-SNAPSHOT"
+        }
+      ]
+    },
+    {
+      "name": "testFixturesRuntimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "cloud.aether",
+          "module": "aether-module-api",
+          "version": {
+            "requires": "1.2.0-SNAPSHOT"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "aether-module-api-1.2.0-SNAPSHOT-test-fixtures.jar",
+          "url": "aether-module-api-1.2.0-SNAPSHOT-test-fixtures.jar",
+          "size": 10487,
+          "sha512": "3e2fb453651bdfaab26db5629d98fa818c398d8168bc164d819f37c9abced8659848439c0a4c69a810b7284ed7abb7e89aa4bc74f71025d2ae10f65ea9474e21",
+          "sha256": "9f40863fd15b671d256284ba9358b6884e6c2ed6377294dd5414ccbc8787919a",
+          "sha1": "7f8e5dae6bf1425a59360b351e724c5b8b36c88b",
+          "md5": "3de218566361a8c55dfe75dfdc7983dc"
+        }
+      ],
+      "capabilities": [
+        {
+          "group": "cloud.aether",
+          "name": "module-api-test-fixtures",
+          "version": "1.2.0-SNAPSHOT"
+        },
+        {
+          "group": "cloud.aether",
+          "name": "aether-module-api-test-fixtures",
+          "version": "1.2.0-SNAPSHOT"
+        }
+      ]
+    }
+  ]
+}
