@@ -51,7 +51,8 @@ import java.util.regex.Pattern;
 final class InstanceManager {
     private static final Logger LOG = LoggerFactory.getLogger(InstanceManager.class);
     private static final Pattern READY = Pattern.compile("Done \\([0-9.,]+s\\)!");
-    private static final Pattern BEFORE_MESSAGE = Pattern.compile("(\\[[^\\]]*]:?\\s*)*");
+    /** Time and level, such as {@code [12:00:00 INFO]:}. Paper 26.3 also says where the answer to a command comes from. */
+    private static final Pattern BEFORE_MESSAGE = Pattern.compile("(\\[[^\\]]*]:?\\s*)*(System chat: )?");
     private static final Pattern INSTANCE_ID = Pattern.compile("[a-z]{3}_[A-Za-z0-9]{1,40}");
     private static final Duration TERMINATE_TIMEOUT = Duration.ofSeconds(15);
     private static final Duration EVACUATION_TIMEOUT = Duration.ofSeconds(10);

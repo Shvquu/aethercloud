@@ -193,12 +193,14 @@ public final class FakeServer {
         try {
             System.out.println("[12:00:00 INFO]: Saving the game (this may take a moment!)");
             System.out.println("[12:00:00 INFO]: <Bob> Saved the game");
+            System.out.println("[12:00:00 INFO]: [Not Secure] <Bob> System chat: Saved the game");
             while (Files.exists(Path.of("hold-save"))) {
                 Thread.sleep(20);
             }
             Files.createDirectories(Path.of("world"));
             Files.writeString(Path.of("world/saved.txt"), "saved");
-            System.out.println("[12:00:00 INFO]: Saved the game");
+            // As Paper writes it since 26.3. The answers to save-off and save-on are those of older versions.
+            System.out.println("[12:00:00 INFO]: System chat: Saved the game");
         } catch (java.io.IOException | InterruptedException e) {
             System.out.println("save failed: " + e);
         }

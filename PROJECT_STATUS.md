@@ -52,6 +52,7 @@ None at the moment.
 | Unit, integration and end-to-end tests | pass |
 | Plugins against the APIs of Paper 1.21 to 1.21.11, 26.1.2, 26.2, 26.3, and Velocity 3.4 and 4.4 | pass |
 | AETHER-Bridge in real Paper servers 1.21.1, 1.21.4, 1.21.8, 1.21.11, 26.1.2, 26.2 and 26.3: start, connection, ticks per second, console | pass (31 December 2026) |
+| Backup of the same seven versions while they run, and restore: the world is saved before it is copied, and is back after the restore. New, small worlds | pass (1 January 2027) |
 | Player connections through real Velocity 3.4 and 4.4 | pass |
 | Dashboard in Chrome with accessibility checks | pass |
 | Installing, upgrading, backup and restore on Ubuntu 22.04 and 24.04, Debian 12 and 13; container images | pass |
@@ -60,10 +61,10 @@ None at the moment.
 | Dashboard through a real Cloudflare Tunnel with a random address, on Ubuntu 24.04 and Debian 13. Not tested: a tunnel with a Cloudflare account | pass |
 | Known vulnerabilities in dependencies (OSV) | none in 680 packages |
 | Load: 50 roots, 1,500 servers, 15,000 players, simulated | [results](documentation/CONTROLLER.md#size) |
-| **Not tested yet** | Backups of real Paper servers; real Purpur servers; players who move between real Paper servers; the real Cloudflare API, only an imitation of it |
+| **Not tested yet** | Backups of real Paper servers with large worlds and players; real Purpur servers; players who move between real Paper servers; the real Cloudflare API, only an imitation of it |
 
 ## Next development tasks
 
 1. Try the Cloudflare module with a real account and a zone for tests, first as a dry run.
-2. Try a backup on a real Paper server with a large world; so far only imitations of servers were used.
+2. Try a backup on a real Paper server with a large world and players; so far the worlds were new and empty.
 3. After that: separation of servers on one root, a type for Folia.
